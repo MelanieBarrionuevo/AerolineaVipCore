@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MoldeMVC_Core.Models;
+using MoldeMVC_Core.Utilitarios.Services;
 using System.Diagnostics;
 
 namespace MoldeMVC_Core.Controllers
@@ -9,17 +11,35 @@ namespace MoldeMVC_Core.Controllers
     {
         private readonly ILogger<HomeController> _logger;
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly ServicioBusqueda _busqueda;
 
-        public HomeController(ILogger<HomeController> logger, UserManager<IdentityUser> userManager)
+        public HomeController(ILogger<HomeController> logger, UserManager<IdentityUser> userManager, ServicioBusqueda busqueda)
         {
             _logger = logger;
             _userManager = userManager;
+            _busqueda = busqueda;
         }
 
-        public IActionResult Index()
+        //******************** Pagina de inicio (pantalla 1, entregable 1) ********************
+        // Publica: presenta la aerolinea, el formulario «Encuentra tu vuelo» y los destinos con sus dias
+        public async Task<IActionResult> Index()
         {
+            try
+            {
+                await _busqueda.CargarFormularioAsync(ViewBag, ServicioBusqueda.OrigenInicial, null);
+            }
+            catch (Exception ex)
+            {
+                // La pagina de inicio se muestra aunque no haya conexion con MongoDB
+                _logger.LogError(ex, "Error al cargar los destinos de la pagina de inicio.");
+                ViewBag.Origenes = new SelectList(Array.Empty<string>());
+                ViewBag.Destinos = new SelectList(Array.Empty<string>());
+                TempData["Error"] = "Por ahora no se pueden consultar los vuelos. Intente más tarde.";
+            }
+            ViewData["Pasajeros"] = 1;
             return View();
         }
+        //*************************************************************************************
 
         public IActionResult Privacy()
         {

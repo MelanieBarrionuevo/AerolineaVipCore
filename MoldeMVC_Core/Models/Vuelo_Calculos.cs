@@ -64,6 +64,21 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string ClaseDisponibilidad => AsientosDisponibles == null ? "text-bg-secondary" : AsientosDisponibles == 0 ? "text-bg-danger" : "text-bg-success";
 
+        // Codigo comercial del vuelo (wireframes: VIP00000)
+        [BsonIgnore]
+        public string Codigo => "VIP" + idSql.ToString("D5");
+
+        // Se puede vender: programado o confirmado, con aeronave asignada (RNP-01)
+        [BsonIgnore]
+        public bool Comercializable => (estado == "PROGRAMADO" || estado == "CONFIRMADO") && aeronave != null;
+
+        // Franja del horario para el filtro de resultados (pantalla 6)
+        public static string Franja(string? hora)
+        {
+            if (!TimeSpan.TryParse(hora, out var h)) return "";
+            return h.Hours < 12 ? "Mañana" : h.Hours < 18 ? "Tarde" : "Noche";
+        }
+
         // "09:00:00" -> "09:00"
         public static string Hora(string? hora)
         {
@@ -148,6 +163,7 @@ namespace MoldeMVC_Core.Models
         public string Estado { get; set; } = "DISPONIBLE";
         public bool Ocupado => Estado != "DISPONIBLE";
         public string EstadoTexto => Estado == "OCUPADO" ? "Ocupado" : Estado == "RESERVADO" ? "Reservado" : "Disponible";
-        public string ClaseEstado => Estado == "OCUPADO" ? "text-bg-danger" : Estado == "RESERVADO" ? "text-bg-primary" : "text-bg-success";
+        // Colores obligatorios de los wireframes: verde disponible, morado reservado, rojo ocupado (aerolinea.css)
+        public string ClaseEstado => Estado == "OCUPADO" ? "asiento-ocupado" : Estado == "RESERVADO" ? "asiento-reservado" : "asiento-disponible";
     }
 }

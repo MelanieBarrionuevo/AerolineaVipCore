@@ -28,6 +28,63 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string DiasTexto => string.Join(", ", frecuencias.Where(f => f.activa).Select(f => f.diaSemana).Distinct().OrderBy(d => d).Select(d => Vuelo.NombreDia(d)));
 
+        // Dias de la semana (1 = lunes ... 7 = domingo) en que la ruta opera
+        public List<int> DiasActivos()
+        {
+            return frecuencias.Where(f => f.activa).Select(f => f.diaSemana).Distinct().OrderBy(d => d).ToList();
+        }
+
+        public static string DiasTextoDe(IEnumerable<int> dias)
+        {
+            return string.Join(" · ", dias.Select(Vuelo.NombreDia));
+        }
+
+        // Hay conexion si entre la llegada del primer tramo y la salida del segundo pasan al menos 30 minutos
+        public static bool Conecta(string? llegada, string? salida)
+        {
+            return TimeSpan.TryParse(llegada, out var l) && TimeSpan.TryParse(salida, out var s)
+                && s - l >= TimeSpan.FromMinutes(30);
+        }
+
+        // Dias en que el tramo 1 (origen -> escala) conecta con el tramo 2 (escala -> destino) el mismo dia
+        public static List<int> DiasConConexion(Ruta tramo1, Ruta tramo2)
+        {
+            return tramo1.frecuencias.Where(a => a.activa)
+                .SelectMany(a => tramo2.frecuencias
+                    .Where(b => b.activa && b.diaSemana == a.diaSemana && Conecta(a.horaLlegada, b.horaSalida))
+                    .Select(b => a.diaSemana))
+                .Distinct().OrderBy(d => d).ToList();
+        }
+
+        // Destinos que se pueden buscar desde un origen (pantallas 1 y 5).
+        // Directos, y con UNA escala solo cuando no hay ruta directa (ej.: Quito -> Galapagos por Guayaquil).
+        public static List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)> DestinosDesde(IEnumerable<Ruta> rutas, string? origen)
+        {
+            var activas = rutas.Where(r => r.activa).ToList();
+            var destinos = activas
+                .Where(r => r.origen.codigoIATA == origen)
+                .Select(r => (r.destino, (AeropuertoResumen?)null, r.DiasActivos()))
+                .ToList();
+
+            foreach (var tramo1 in activas.Where(r => r.origen.codigoIATA == origen))
+            {
+                foreach (var tramo2 in activas.Where(r => r.origen.codigoIATA == tramo1.destino.codigoIATA && r.destino.codigoIATA != origen))
+                {
+                    if (destinos.Any(d => d.Item1.codigoIATA == tramo2.destino.codigoIATA)) continue;
+                    var dias = DiasConConexion(tramo1, tramo2);
+                    if (dias.Count > 0)
+                    {
+                        destinos.Add((tramo2.destino, tramo1.destino, dias));
+                    }
+                }
+            }
+            return destinos
+                .Select(d => (Destino: d.Item1, Escala: d.Item2, Dias: d.Item3))
+                .Where(d => d.Dias.Count > 0)
+                .OrderBy(d => d.Escala != null).ThenBy(d => d.Destino.localidad)
+                .ToList();
+        }
+
         // Horas como en los datos del grupo ("09:00:00") y frecuencias ordenadas
         public void NormalizarFrecuencias()
         {

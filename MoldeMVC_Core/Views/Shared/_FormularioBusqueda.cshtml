@@ -1,0 +1,58 @@
+﻿@* Formulario «Encuentra tu vuelo» (pantallas 1 y 5). Envia por GET a Busqueda/Resultados para que la busqueda se pueda compartir. *@
+@{
+    var conLimpiar = ViewData["ConLimpiar"] as bool? == true;
+    var destinos = ViewBag.Destinos as SelectList;
+    var sinDestinos = destinos == null || !destinos.Any();
+}
+
+<form asp-controller="Busqueda" asp-action="Resultados" method="get" class="formulario-busqueda" novalidate>
+    <div class="row g-3 align-items-start">
+        <div class="col-12 col-md-6 col-lg-3">
+            <label for="origen" class="form-label">Origen</label>
+            <select id="origen" name="origen" asp-items="ViewBag.Origenes" class="form-select"
+                    data-destinos-url="@Url.Action("Destinos", "Busqueda")"
+                    data-val="true" data-val-required="Seleccione el origen."></select>
+            <span class="text-danger field-validation-valid" data-valmsg-for="origen" data-valmsg-replace="true"></span>
+        </div>
+        <div class="col-12 col-md-6 col-lg-3">
+            <label for="destino" class="form-label">Destino</label>
+            <select id="destino" name="destino" asp-items="ViewBag.Destinos" class="form-select"
+                    data-val="true" data-val-required="Seleccione el destino."
+                    data-val-distintode="El destino debe ser distinto del origen." data-val-distintode-otro="#origen">
+                @if (sinDestinos)
+                {
+                    <option value="">Sin destinos disponibles</option>
+                }
+                else
+                {
+                    <option value="">Seleccionar destino</option>
+                }
+            </select>
+            <span class="text-danger field-validation-valid" data-valmsg-for="destino" data-valmsg-replace="true"></span>
+        </div>
+        <div class="col-6 col-md-6 col-lg-3">
+            <label for="fecha" class="form-label">Fecha de salida</label>
+            <input type="date" id="fecha" name="fecha" class="form-control" value="@ViewData["Fecha"]"
+                   data-val="true" data-val-required="Indique la fecha de salida."
+                   data-val-noanterior="La fecha de salida no puede ser anterior a hoy." />
+            <span class="text-danger field-validation-valid" data-valmsg-for="fecha" data-valmsg-replace="true"></span>
+        </div>
+        <div class="col-6 col-md-6 col-lg-3">
+            <label for="pasajeros" class="form-label">Pasajeros</label>
+            <input type="number" id="pasajeros" name="pasajeros" class="form-control" min="1" max="7" step="1" value="@ViewData["Pasajeros"]"
+                   aria-describedby="ayudaPasajeros"
+                   data-val="true" data-val-required="Indique la cantidad de pasajeros."
+                   data-val-range="La cantidad de pasajeros debe estar entre 1 y 7." data-val-range-min="1" data-val-range-max="7"
+                   data-msg-min="La cantidad de pasajeros debe estar entre 1 y 7." data-msg-max="La cantidad de pasajeros debe estar entre 1 y 7." />
+            <div id="ayudaPasajeros" class="form-text">De 1 a 7 (capacidad del avión)</div>
+            <span class="text-danger field-validation-valid" data-valmsg-for="pasajeros" data-valmsg-replace="true"></span>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="submit" class="btn btn-primary" data-texto-cargando="Buscando…" disabled="@sinDestinos">Buscar vuelos</button>
+        @if (conLimpiar)
+        {
+            <button type="button" class="btn btn-outline-secondary" data-limpiar-busqueda>Limpiar filtros</button>
+        }
+    </div>
+</form>

@@ -9,6 +9,35 @@ $(function () {
     // Se registra aqui, antes de que unobtrusive lea los formularios.
     if ($.validator && $.validator.unobtrusive) {
         $.validator.unobtrusive.adapters.addBool("debemarcar", "required");
+        
+        // Mensajes por defecto de jQuery Validate en espanol (por ejemplo, de los atributos min y max)
+        $.extend($.validator.messages, {
+            required: "Este campo es obligatorio.",
+            number: "Ingrese un número válido.",
+            digits: "Ingrese solo dígitos.",
+            email: "Ingrese un correo válido.",
+            date: "Ingrese una fecha válida.",
+            min: $.validator.format("Ingrese un valor mayor o igual a {0}."),
+            max: $.validator.format("Ingrese un valor menor o igual a {0}."),
+            range: $.validator.format("Ingrese un valor entre {0} y {1}."),
+            minlength: $.validator.format("Ingrese al menos {0} caracteres."),
+            maxlength: $.validator.format("Ingrese máximo {0} caracteres.")
+        });
+
+        // ---------- Busqueda de vuelos: fecha no anterior a hoy y destino distinto del origen ----------
+        $.validator.addMethod("noanterior", function (valor) {
+            if (!valor) return true;
+            var hoy = new Date();
+            var texto = hoy.getFullYear() + "-" + ("0" + (hoy.getMonth() + 1)).slice(-2) + "-" + ("0" + hoy.getDate()).slice(-2);
+            return valor >= texto;
+        });
+        $.validator.unobtrusive.adapters.addBool("noanterior");
+
+        $.validator.addMethod("distintode", function (valor, elemento, otro) {
+            return !valor || valor !== $(otro).val();
+        });
+        $.validator.unobtrusive.adapters.addSingleVal("distintode", "otro");
+
     }
 
     // ---------- A1: "*" en las etiquetas de los campos obligatorios ----------
@@ -64,6 +93,16 @@ $(function () {
     $("[data-imprimir]").on("click", function () {
         window.print();
     });
+
+        // ---------- Validar de nuevo un campo con error apenas cambia su valor ----------
+    // (por ejemplo, una fecha elegida en el calendario): el mensaje se quita antes de pulsar
+    // el boton y la pagina no se mueve en medio del clic.
+    $(document).on("input change", "form [data-val=true]", function () {
+        if ($(this).hasClass("input-validation-error") && $(this.form).data("validator")) {
+            $(this).valid();
+        }
+    });
+
 
         // ---------- Estado de carga: «Creando cuenta…» con el boton deshabilitado (pantalla 3) ----------
     $("form").on("submit", function () {

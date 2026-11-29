@@ -75,6 +75,10 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
 // Servicio que valida los permisos (claims "Permission") de cada rol
 builder.Services.AddScoped<ServicioPermisos>();
 
+// Servicio del formulario de busqueda de vuelos (pagina de inicio y pantalla 5)
+builder.Services.AddScoped<ServicioBusqueda>();
+
+
 //*******************************************************************************
 //builder.Services.AddControllersWithViews();
 // Solo son obligatorios los campos marcados con [Required] en los Metadata Types (clases Partial_)

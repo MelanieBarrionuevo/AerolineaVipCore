@@ -1,8 +1,69 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Inicio";
+    var destinos = ViewBag.DestinosConDias as List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)>
+                   ?? new List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)>();
+    var origen = ViewBag.OrigenElegido as Aeropuerto;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+@* Pantalla 1 de los wireframes (entregable 1): pagina de inicio con diseno propio *@
+<section class="inicio-portada" aria-labelledby="tituloInicio">
+    <p class="inicio-eyebrow">Aerolínea VIP · Ecuador</p>
+    <h1 id="tituloInicio">Vuela a tu próximo destino</h1>
+    <p class="inicio-lema">Viajes privados con atención personalizada.</p>
+</section>
+
+<section class="card shadow-sm inicio-buscador" aria-labelledby="tituloBuscador">
+    <div class="card-body p-4">
+        <h2 id="tituloBuscador" class="h4 mb-3">Encuentra tu vuelo</h2>
+        <partial name="_FormularioBusqueda" />
+        <p class="text-muted small mt-3 mb-0">Horarios sujetos a la programación establecida y disponibilidad real.</p>
+    </div>
+</section>
+
+<section class="mt-5" aria-labelledby="tituloDestinos">
+    <h2 id="tituloDestinos" class="h4">Destinos@(origen == null ? "" : " desde " + origen.localidad)</h2>
+    @if (destinos.Count == 0)
+    {
+        <p class="text-muted">Por ahora no hay destinos disponibles.</p>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var d in destinos)
+            {
+                <div class="col-12 col-md-4">
+                    <a class="card h-100 tarjeta-destino text-decoration-none"
+                       asp-controller="Busqueda" asp-action="Index" asp-route-origen="@origen?.codigoIATA" asp-route-destino="@d.Destino.codigoIATA">
+                        <div class="card-body">
+                            <h3 class="h5 mb-1">@d.Destino.localidad <span class="text-muted small">(@d.Destino.codigoIATA)</span></h3>
+                            @if (d.Escala != null)
+                            {
+                                <p class="small mb-2 text-muted">Escala en @d.Escala.localidad</p>
+                            }
+                            <p class="mb-0"><span class="visually-hidden">Días de operación: </span>@Ruta.DiasTextoDe(d.Dias)</p>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<section class="row g-3 mt-4 inicio-ventajas" aria-label="Por qué volar con nosotros">
+    <div class="col-12 col-md-4">
+        <h3 class="h6">Siete asientos por vuelo</h3>
+        <p class="text-muted small mb-0">Embraer Phenom 300E: cabina privada, todos los asientos con ventanilla y acceso al pasillo.</p>
+    </div>
+    <div class="col-12 col-md-4">
+        <h3 class="h6">Atención personalizada</h3>
+        <p class="text-muted small mb-0">Reserva en línea o en el counter; elige tu asiento en el plano del avión.</p>
+    </div>
+    <div class="col-12 col-md-4">
+        <h3 class="h6">Check-in y comprobante</h3>
+        <p class="text-muted small mb-0">Con la compra confirmada haces el check-in y descargas tu comprobante.</p>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

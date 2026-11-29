@@ -1,0 +1,52 @@
+﻿@model Vuelo
+@{
+    ViewData["Title"] = "Disponibilidad de asientos";
+    var pasajeros = ViewData["Pasajeros"] as int? ?? 1;
+    var disponibles = Model.AsientosDisponibles ?? 0;
+}
+
+@* Pantalla 7 de los wireframes: consulta publica de disponibilidad de asientos *@
+<h1>Disponibilidad de asientos</h1>
+
+<dl class="row barra-vuelo">
+    <dt class="col-sm-3">Vuelo</dt>
+    <dd class="col-sm-9">@Model.Codigo · @Model.OrigenTexto → @Model.DestinoTexto</dd>
+    <dt class="col-sm-3">Fecha y horario</dt>
+    <dd class="col-sm-9">@Model.DiaTexto @Model.FechaTexto · @Model.HorarioTexto</dd>
+    <dt class="col-sm-3">Aeronave</dt>
+    <dd class="col-sm-9">@Model.AeronaveTexto · capacidad máxima @(Model.Capacidad ?? 0)</dd>
+    <dt class="col-sm-3">Asientos disponibles</dt>
+    <dd class="col-sm-9">@Model.DisponibilidadTexto · @Model.PrecioTexto por pasajero</dd>
+</dl>
+
+@if (Model.estado == "CANCELADO")
+{
+    <div class="alert alert-secondary" role="status">Este vuelo fue cancelado.</div>
+}
+else if (Model.Asientos.Count == 0)
+{
+    <div class="alert alert-secondary" role="status">El vuelo aún no tiene aeronave asignada.</div>
+}
+else
+{
+    @if (disponibles == 0)
+    {
+        <div class="alert alert-warning" role="status">No quedan asientos disponibles en este vuelo.</div>
+    }
+    else if (disponibles < pasajeros)
+    {
+        <div class="alert alert-warning" role="status">@Itinerario.QuedanTexto(disponibles, "Solo") para @pasajeros pasajeros.</div>
+    }
+    else if (disponibles <= 2)
+    {
+        <div class="alert alert-warning" role="status">@Itinerario.QuedanTexto(disponibles).</div>
+    }
+    <partial name="~/Views/Vuelo/_Cabina.cshtml" model="Model.Asientos" />
+}
+
+<p class="mt-3">
+    <a class="btn btn-outline-secondary" asp-action="Resultados" asp-route-origen="@ViewData["Origen"]" asp-route-destino="@ViewData["Destino"]"
+       asp-route-fecha="@Model.fechaOperacion.ToString("yyyy-MM-dd")" asp-route-pasajeros="@pasajeros">Volver a los resultados</a>
+    <a class="btn btn-link" asp-action="Disponibilidad" asp-route-id="@Model._id" asp-route-pasajeros="@pasajeros"
+       asp-route-origen="@ViewData["Origen"]" asp-route-destino="@ViewData["Destino"]">Actualizar disponibilidad</a>
+</p>

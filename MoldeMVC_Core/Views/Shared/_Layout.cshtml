@@ -41,6 +41,10 @@
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Inicio</a>
                             </li>
+                                                        <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Busqueda" asp-action="Index">Vuelos</a>
+                            </li>
+
 
                             @* 1. Superusuario: Gestion de Roles, de Permisos y de Usuarios *@
                             @if (esSuper || esAdmin)
@@ -95,6 +99,10 @@
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Busqueda" asp-action="Index">Vuelos</a>
+                            </li>
+
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="About">About</a>
                             </li>

@@ -273,3 +273,89 @@ button:focus-visible,
     overflow-y: auto;
     background: var(--av-gris-claro);
 }
+
+/* ---------- Pagina de inicio (pantalla 1) ---------- */
+.inicio-portada {
+    background: linear-gradient(135deg, var(--av-azul) 0%, #1b4479 100%);
+    color: #fff;
+    border-radius: 12px;
+    padding: 48px 32px 96px;
+    border-bottom: 4px solid var(--av-dorado);
+}
+
+    .inicio-portada h1 {
+        color: #fff;
+        font-size: 2.25rem;
+        margin: 0 0 .25rem;
+    }
+
+.inicio-eyebrow {
+    color: var(--av-dorado);
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    font-size: .8rem;
+    margin-bottom: .5rem;
+}
+
+.inicio-lema {
+    font-size: 1.15rem;
+    opacity: .9;
+    margin: 0;
+}
+
+/* El buscador se monta sobre la portada */
+.inicio-buscador {
+    margin: -64px 16px 0;
+    border-top: 3px solid var(--av-dorado);
+}
+
+.tarjeta-destino {
+    color: var(--av-azul);
+    border-left: 4px solid var(--av-dorado);
+    transition: box-shadow .15s ease;
+}
+
+    .tarjeta-destino:hover,
+    .tarjeta-destino:focus-visible {
+        box-shadow: 0 .25rem .75rem rgba(15, 44, 82, .15);
+    }
+
+.inicio-ventajas h3 {
+    color: var(--av-azul);
+}
+
+/* ---------- Resultados (pantalla 6) ---------- */
+.tarjeta-vuelo {
+    border-left: 4px solid var(--av-azul);
+}
+
+.tarjeta-cancelada {
+    border-left-color: var(--av-gris);
+    opacity: .8;
+}
+
+@media (max-width: 575.98px) {
+    .inicio-portada {
+        padding: 32px 20px 88px;
+    }
+
+        .inicio-portada h1 {
+            font-size: 1.75rem;
+        }
+
+    .inicio-buscador {
+        margin: -64px 0 0;
+    }
+}
+
+/* Espacio fijo para los mensajes de validacion en el buscador y el registro:
+   al corregir un campo el mensaje desaparece sin mover el boton (el clic no se pierde) */
+.formulario-busqueda .field-validation-valid,
+.formulario-busqueda .field-validation-error,
+#registerForm .field-validation-valid,
+#registerForm .field-validation-error {
+    display: block;
+    min-height: 1.25rem;
+    font-size: .875rem;
+}

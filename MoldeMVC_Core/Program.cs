@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MoldeMVC_Core.Data;
+using System.Globalization;
 
 //agregar nuevos *****************************************
 using Microsoft.Extensions.Options;
@@ -17,6 +18,8 @@ builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 
 // MongoDB: datos de la aerolinea
+// el pool de conexiones, por eso se crea UNA sola vez para toda la aplicacion.
+// La base y el contexto (con un IMongoCollection por coleccion) son Scoped: uno por peticion.
 builder.Services.Configure<MongoDbSettings>(
     builder.Configuration.GetSection("MongoDb"));
 
@@ -26,14 +29,23 @@ builder.Services.AddSingleton<IMongoClient>(sp =>
     return new MongoClient(settings.ConnectionString);
 });
 
-builder.Services.AddSingleton(sp =>
+builder.Services.AddScoped(sp =>
 {
     var settings = sp.GetRequiredService<IOptions<MongoDbSettings>>().Value;
     var client = sp.GetRequiredService<IMongoClient>();
     return client.GetDatabase(settings.DatabaseName);
 });
 
-builder.Services.AddSingleton<AerolineaMongoContext>();
+builder.Services.AddScoped<AerolineaMongoContext>();
+
+// Cultura de Ecuador con punto decimal: 450.00 se lee igual en el formulario y en el servidor
+var cultura = new CultureInfo("es-EC");
+cultura.NumberFormat.NumberDecimalSeparator = ".";
+cultura.NumberFormat.NumberGroupSeparator = ",";
+cultura.NumberFormat.CurrencyDecimalSeparator = ".";
+cultura.NumberFormat.CurrencyGroupSeparator = ",";
+CultureInfo.DefaultThreadCurrentCulture = cultura;
+CultureInfo.DefaultThreadCurrentUICulture = cultura;
 
 //builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = true)
 //    .AddEntityFrameworkStores<ApplicationDbContext>();
@@ -54,7 +66,26 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     options.User.RequireUniqueEmail = false;
 }).AddEntityFrameworkStores<ApplicationDbContext>();
 //*******************************************************************************
-builder.Services.AddControllersWithViews();
+//builder.Services.AddControllersWithViews();
+// Solo son obligatorios los campos marcados con [Required] en los Metadata Types (clases Partial_)
+builder.Services.AddControllersWithViews(options =>
+{
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+
+    // Mensajes del enlace de datos en espanol (por ejemplo, un numero vacio o con letras)
+    var mensajes = options.ModelBindingMessageProvider;
+    mensajes.SetValueMustNotBeNullAccessor(campo => $"El campo {campo} es obligatorio.");
+    mensajes.SetAttemptedValueIsInvalidAccessor((valor, campo) => $"El valor '{valor}' no es válido para {campo}.");
+    mensajes.SetValueIsInvalidAccessor(valor => $"El valor '{valor}' no es válido.");
+    mensajes.SetValueMustBeANumberAccessor(campo => $"El campo {campo} debe ser un número.");
+    mensajes.SetMissingBindRequiredValueAccessor(campo => $"Falta el valor del campo {campo}.");
+    mensajes.SetMissingKeyOrValueAccessor(() => "Falta un valor.");
+    mensajes.SetUnknownValueIsInvalidAccessor(campo => $"El valor no es válido para {campo}.");
+    mensajes.SetNonPropertyAttemptedValueIsInvalidAccessor(valor => $"El valor '{valor}' no es válido.");
+    mensajes.SetNonPropertyUnknownValueIsInvalidAccessor(() => "El valor no es válido.");
+    mensajes.SetNonPropertyValueMustBeANumberAccessor(() => "El campo debe ser un número.");
+});
+
 
 var app = builder.Build();
 //************** Aplicar Migraciones Automáticamente **********************

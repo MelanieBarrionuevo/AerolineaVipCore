@@ -1,0 +1,25 @@
+﻿@model ComprobanteCompra
+
+@{
+    ViewData["Title"] = "Emitir comprobante";
+    var compra = (Compra)ViewData["Compra"]!;
+}
+
+<h1>Emitir comprobante</h1>
+<p class="text-muted">Compra de la reserva @compra.ReservaTexto · @compra.ImporteTexto · @compra.estado</p>
+
+<form asp-action="EmitirComprobante" asp-route-id="@compra._id" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="tipo" class="form-label"></label>
+            <select asp-for="tipo" asp-items="ViewBag.Tipos" class="form-select"></select>
+            <span asp-validation-for="tipo" class="text-danger"></span>
+            <div class="form-text">Confirmación y factura: compras pagadas. Nota de crédito: compras anuladas (RF-031).</div>
+        </div>
+    </div>
+    <div class="mt-3">
+        <button type="submit" class="btn btn-primary">Emitir</button>
+        <a asp-action="Details" asp-route-id="@compra._id" class="btn btn-outline-secondary">Volver</a>
+    </div>
+</form>

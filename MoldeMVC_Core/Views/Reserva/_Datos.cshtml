@@ -1,0 +1,14 @@
+﻿@model Reserva
+
+<dl class="row">
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.codigoReserva)</dt>
+    <dd class="col-sm-9">@Model.codigoReserva</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.usuarioId)</dt>
+    <dd class="col-sm-9">@Model.UsuarioTexto</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.fechaCreacion)</dt>
+    <dd class="col-sm-9">@Model.FechaCreacionTexto</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.fechaExpiracion)</dt>
+    <dd class="col-sm-9">@Model.ExpiraTexto</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.estado)</dt>
+    <dd class="col-sm-9"><span class="badge @Catalogo.ClaseEstado(Model.estado)">@Model.estado</span></dd>
+</dl>

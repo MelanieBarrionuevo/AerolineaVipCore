@@ -1,0 +1,41 @@
+﻿@model Reserva
+
+@{
+    var esNuevo = string.IsNullOrEmpty(Model._id);
+}
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    @if (esNuevo)
+    {
+        <input type="hidden" asp-for="estado" />
+        <div class="col-md-6">
+            <label asp-for="usuarioId" class="form-label"></label>
+            <select asp-for="usuarioId" asp-items="ViewBag.Usuarios" class="form-select">
+                <option value="">-- Seleccione --</option>
+            </select>
+            <span asp-validation-for="usuarioId" class="text-danger"></span>
+            <div class="form-text">Usuarios de Identity (SQL Server). En MongoDB solo se guarda su Id (RT-06).</div>
+        </div>
+    }
+    else
+    {
+        <input type="hidden" asp-for="usuarioId" />
+        <div class="col-md-4">
+            <label asp-for="estado" class="form-label">Nuevo estado</label>
+            <select asp-for="estado" asp-items="ViewBag.Estados" class="form-select"></select>
+            <span asp-validation-for="estado" class="text-danger"></span>
+            <div class="form-text">Cancelar o expirar libera los asientos (18.1). Confirmar exige un pago aprobado (RT-04).</div>
+        </div>
+    }
+    <div class="col-md-6">
+        <label asp-for="fechaExpiracion" class="form-label"></label>
+        <input asp-for="fechaExpiracion" class="form-control" />
+        <span asp-validation-for="fechaExpiracion" class="text-danger"></span>
+        <div class="form-text">Los asientos quedan reservados hasta esta fecha si no se paga.</div>
+    </div>
+</div>
+@if (esNuevo)
+{
+    <p class="text-muted small mt-3">La reserva nace <strong>PENDIENTE</strong>. El código (RV…) se genera al guardar.</p>
+}

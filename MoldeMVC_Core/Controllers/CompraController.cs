@@ -1,0 +1,457 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using MongoDB.Bson;
+using MongoDB.Driver;
+using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Models;
+
+namespace MoldeMVC_Core.Controllers
+{
+    // Compras con sus pagos simulados y comprobantes embebidos
+    [Authorize]
+    public class CompraController : Controller
+    {
+        // Contexto de MongoDB (Scoped): un IMongoCollection por coleccion; usa el MongoClient Singleton
+        private readonly AerolineaMongoContext _context;
+
+        public CompraController(AerolineaMongoContext context)
+        {
+            _context = context;
+        }
+
+        // ======================= LISTAR Y DETALLE =======================
+
+        // GET: Compra
+        public async Task<IActionResult> Index()
+        {
+            var compras = await _context.Compras
+                .Find(Builders<Compra>.Filter.Empty)
+                .SortByDescending(c => c.fechaCompra)
+                .ToListAsync();
+            await CargarReservasAsync(compras);
+            return View(compras);
+        }
+
+        // GET: Compra/Details/5  (pantalla 12: pagos y comprobantes)
+        public async Task<IActionResult> Details(string id)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null)
+            {
+                return NotFound();
+            }
+            await CargarReservasAsync(new List<Compra> { compra });
+            return View(compra);
+        }
+
+        // ======================= CREAR =======================
+
+        // GET: Compra/Create?reservaId=...
+        public async Task<IActionResult> Create(string? reservaId)
+        {
+            var compra = new Compra { reservaId = reservaId ?? "", estado = "PENDIENTE" };
+            await CargarListasAsync(compra, null);
+            return View(compra);
+        }
+
+        // POST: Compra/Create
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create([Bind("reservaId,estado")] Compra compra)
+        {
+            compra.estado = "PENDIENTE";
+            if (ModelState.IsValid)
+            {
+                var reserva = await _context.Reservas
+                    .Find(AerolineaMongoContext.FiltroId<Reserva>(compra.reservaId))
+                    .FirstOrDefaultAsync();
+                if (reserva == null || reserva.estado != "PENDIENTE")
+                {
+                    ModelState.AddModelError("reservaId", "Solo se compra una reserva pendiente de pago.");
+                }
+                else if (await _context.Compras.Find(c => c.reservaId == compra.reservaId).AnyAsync())
+                {
+                    ModelState.AddModelError("reservaId", "Esa reserva ya tiene una compra registrada.");
+                }
+                else
+                {
+                    compra.importe = await TotalReservaAsync(compra.reservaId);
+                    if (compra.importe == 0)
+                    {
+                        ModelState.AddModelError("reservaId", "La reserva no tiene asientos.");
+                    }
+                }
+            }
+            if (!ModelState.IsValid)
+            {
+                await CargarListasAsync(compra, null);
+                return View(compra);
+            }
+
+            try
+            {
+                compra._id = ObjectId.GenerateNewId().ToString();
+                compra.idSql = await _context.SiguienteIdSqlAsync(_context.Compras);
+                compra.fechaCompra = AerolineaMongoContext.Ahora();
+                compra.moneda = (await _context.ObtenerCatalogoAsync("Moneda")).FirstOrDefault()?.codigo ?? "USD";
+                // RF-034: clave unica de la operacion
+                compra.claveIdempotencia = Guid.NewGuid().ToString();
+                await _context.Compras.InsertOneAsync(compra);
+                return RedirectToAction(nameof(Pagar), new { id = compra._id });
+            }
+            catch (MongoWriteException ex)
+            {
+                ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
+                await CargarListasAsync(compra, null);
+                return View(compra);
+            }
+        }
+
+        // ======================= EDITAR =======================
+
+        // GET: Compra/Edit/5  (solo el estado: anular)
+        public async Task<IActionResult> Edit(string id)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null)
+            {
+                return NotFound();
+            }
+            await CargarReservasAsync(new List<Compra> { compra });
+            await CargarListasAsync(compra, compra.estado);
+            return View(compra);
+        }
+
+        // POST: Compra/Edit/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(string id, [Bind("_id,reservaId,estado")] Compra compra)
+        {
+            var original = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (id != compra._id || original == null)
+            {
+                return NotFound();
+            }
+
+            if (!Compra.EstadosPermitidos(original.estado).Contains(compra.estado))
+            {
+                ModelState.AddModelError("estado", "No se puede pasar de " + original.estado + " a " + compra.estado + ".");
+            }
+            // RT-04: PAGADA solo con un pago aprobado
+            if (compra.estado == "PAGADA" && original.estado != "PAGADA" && !original.TienePagoAprobado)
+            {
+                ModelState.AddModelError("estado", "La compra solo queda pagada con un pago aprobado (RT-04).");
+            }
+            if (!ModelState.IsValid)
+            {
+                await CargarReservasAsync(new List<Compra> { original });
+                original.estado = compra.estado;
+                await CargarListasAsync(original, original.estado);
+                return View(original);
+            }
+
+            await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Set(c => c.estado, compra.estado));
+            // Al anular, el pago aprobado queda reversado
+            if (compra.estado == "ANULADA")
+            {
+                await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Set("pagos.$[p].estado", "REVERSADO"), new UpdateOptions { ArrayFilters = new[] { new BsonDocumentArrayFilterDefinition<BsonDocument>(new BsonDocument("p.estado", "APROBADO")) } });
+            }
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // ======================= ELIMINAR =======================
+
+        // GET: Compra/Delete/5
+        public async Task<IActionResult> Delete(string id)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null)
+            {
+                return NotFound();
+            }
+            await CargarReservasAsync(new List<Compra> { compra });
+            return View(compra);
+        }
+
+        // POST: Compra/Delete/5
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(string id)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null)
+            {
+                return NotFound();
+            }
+            if (compra.pagos.Count + compra.comprobantes.Count > 0)
+            {
+                await CargarReservasAsync(new List<Compra> { compra });
+                ModelState.AddModelError("", "No se puede eliminar: la compra tiene pagos o comprobantes. Puede anularla.");
+                return View("Delete", compra);
+            }
+
+            await _context.Compras.DeleteOneAsync(AerolineaMongoContext.FiltroId<Compra>(id));
+            return RedirectToAction(nameof(Index));
+        }
+
+        // ======================= PAGO Y COMPROBANTES =======================
+
+        // GET: Compra/Pagar/5  (pantalla 11: pago simulado)
+        public async Task<IActionResult> Pagar(string id)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null)
+            {
+                return NotFound();
+            }
+            var pago = new PagoCompra { nombreTitular = "TITULAR FICTICIO" };
+            await CargarListasPagoAsync(compra);
+            return View(pago);
+        }
+
+        // POST: Compra/Pagar/5  (el numero y el codigo de la tarjeta no se guardan: solo los 4 ultimos digitos)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Pagar(string id, [Bind("estado,metodoPago,marcaTarjeta,nombreTitular")] PagoCompra pago, string? numeroTarjeta, string? codigoSeguridad)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null)
+            {
+                return NotFound();
+            }
+
+            if (compra.estado != "PENDIENTE" || compra.TienePagoAprobado)
+            {
+                ModelState.AddModelError("", "Esta compra ya no admite pagos (" + compra.estado + ").");
+            }
+            if (!await _context.Catalogos.Find(c => c.tipo == "MetodoPago" && c.codigo == pago.metodoPago && c.activo != false).AnyAsync())
+            {
+                ModelState.AddModelError("metodoPago", "Seleccione un método de pago válido.");
+            }
+            var marca = await _context.Catalogos
+                .Find(c => c.tipo == "MarcaTarjeta" && c.codigo == pago.marcaTarjeta && c.activa != false)
+                .FirstOrDefaultAsync();
+            if (marca == null)
+            {
+                ModelState.AddModelError("marcaTarjeta", "Seleccione una marca válida.");
+            }
+            else
+            {
+                // Validacion de la tarjeta con el catalogo MarcaTarjeta (logica en Compra_Calculos)
+                var error = Compra.ValidarTarjeta(marca, numeroTarjeta, codigoSeguridad);
+                if (error != null)
+                {
+                    ModelState.AddModelError("numeroTarjeta", error);
+                }
+            }
+            if (!ModelState.IsValid)
+            {
+                await CargarListasPagoAsync(compra);
+                return View(pago);
+            }
+
+            var reserva = await _context.Reservas
+                .Find(AerolineaMongoContext.FiltroId<Reserva>(compra.reservaId))
+                .FirstOrDefaultAsync();
+            var numero = numeroTarjeta!.Replace(" ", "");
+            pago.idSql = await _context.SiguienteIdSqlAsync(_context.Compras, "pagos");
+            pago.fechaPago = AerolineaMongoContext.Ahora();
+            pago.importe = compra.importe;
+            pago.ultimosCuatroDigitos = numero.Substring(numero.Length - 4);
+            pago.nombreTitular = pago.nombreTitular?.Trim().ToUpper();
+            pago.codigoOperacion = "SIM-" + (reserva?.codigoReserva ?? "C" + compra.idSql) + "-" + (compra.pagos.Count + 1).ToString("D2");
+            pago.esSimulado = true;
+            pago.mensajeResultado = pago.estado == "APROBADO" ? "Pago simulado aprobado." : "Pago simulado rechazado.";
+
+            // RF-034: el filtro exige que la compra siga PENDIENTE y sin pago aprobado (un doble clic no cobra dos veces)
+            var filtro = Builders<Compra>.Filter.Eq(c => c._id, compra._id)
+                & Builders<Compra>.Filter.Eq(c => c.estado, "PENDIENTE")
+                & Builders<Compra>.Filter.Not(Builders<Compra>.Filter.ElemMatch(c => c.pagos, p => p.estado == "APROBADO"));
+            var cambios = Builders<Compra>.Update.Push(c => c.pagos, pago);
+            if (pago.estado == "APROBADO")
+            {
+                cambios = cambios.Set(c => c.estado, "PAGADA");
+            }
+            if ((await _context.Compras.UpdateManyAsync(filtro, cambios)).ModifiedCount == 0)
+            {
+                TempData["Error"] = "Esta compra ya fue pagada.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (pago.estado == "APROBADO")
+            {
+                // RT-04: con el pago aprobado la reserva queda CONFIRMADA y sus asientos ocupados
+                await _context.Reservas.UpdateManyAsync(Builders<Reserva>.Filter.Eq(r => r._id, compra.reservaId) & Builders<Reserva>.Filter.Eq(r => r.estado, "PENDIENTE"), Builders<Reserva>.Update.Set(r => r.estado, "CONFIRMADA").Set(r => r.fechaExpiracion, null));
+                await _context.Asignaciones.UpdateManyAsync(Builders<Asignacion>.Filter.Eq(a => a.reservaId, compra.reservaId) & Builders<Asignacion>.Filter.Eq(a => a.estado, "PENDIENTE"), Builders<Asignacion>.Update.Set(a => a.estado, "CONFIRMADA"));
+                TempData["Mensaje"] = "Pago aprobado. La compra quedó pagada y la reserva confirmada.";
+            }
+            else
+            {
+                TempData["Mensaje"] = "Pago rechazado. Puede intentar de nuevo.";
+            }
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // GET: Compra/EmitirComprobante/5
+        public async Task<IActionResult> EmitirComprobante(string id)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null)
+            {
+                return NotFound();
+            }
+            var comprobante = new ComprobanteCompra { tipo = compra.estado == "ANULADA" ? "NOTA_CREDITO" : "CONFIRMACION" };
+            await CargarListasComprobanteAsync(compra, comprobante);
+            return View(comprobante);
+        }
+
+        // POST: Compra/EmitirComprobante/5  (RF-031)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EmitirComprobante(string id, [Bind("tipo")] ComprobanteCompra comprobante)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null)
+            {
+                return NotFound();
+            }
+
+            if (!await _context.Catalogos.Find(c => c.tipo == "TipoComprobante" && c.codigo == comprobante.tipo).AnyAsync())
+            {
+                ModelState.AddModelError("tipo", "Seleccione un tipo válido.");
+            }
+            else
+            {
+                // Logica en Compra_Calculos
+                var motivo = compra.MotivoNoEmitir(comprobante.tipo);
+                if (motivo != null)
+                {
+                    ModelState.AddModelError("tipo", motivo);
+                }
+            }
+            if (!ModelState.IsValid)
+            {
+                await CargarListasComprobanteAsync(compra, comprobante);
+                return View(comprobante);
+            }
+
+            comprobante.idSql = await _context.SiguienteIdSqlAsync(_context.Compras, "comprobantes");
+            comprobante.numero = Compra.SiguienteNumero(await _context.Compras.Find(Builders<Compra>.Filter.Empty).ToListAsync(), comprobante.tipo);
+            comprobante.fechaEmision = AerolineaMongoContext.Ahora();
+            comprobante.estado = "EMITIDO";
+            await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Push(c => c.comprobantes, comprobante));
+            return RedirectToAction(nameof(Comprobante), new { id, numero = comprobante.numero });
+        }
+
+        // GET: Compra/Comprobante/5?numero=CNF-000001  (pantalla 16: visualizar e imprimir)
+        public async Task<IActionResult> Comprobante(string id, string numero)
+        {
+            var compra = await _context.Compras
+                .Find(AerolineaMongoContext.FiltroId<Compra>(id))
+                .FirstOrDefaultAsync();
+            if (compra == null || !compra.comprobantes.Any(c => c.numero == numero))
+            {
+                return NotFound();
+            }
+            await CargarReservasAsync(new List<Compra> { compra });
+            ViewData["Comprobante"] = compra.comprobantes.First(c => c.numero == numero);
+            ViewData["Emisor"] = await _context.DatosEmisor
+                .Find(Builders<DatosEmisor>.Filter.Empty)
+                .FirstOrDefaultAsync();
+            return View(compra);
+        }
+
+        // POST: Compra/AnularComprobante/5?numero=...
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AnularComprobante(string id, string numero)
+        {
+            if (await _context.Compras.Find(AerolineaMongoContext.FiltroId<Compra>(id)).FirstOrDefaultAsync() == null)
+            {
+                return NotFound();
+            }
+            await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id) & Builders<Compra>.Filter.ElemMatch(c => c.comprobantes, c => c.numero == numero), Builders<Compra>.Update.Set("comprobantes.$.estado", "ANULADO"));
+            TempData["Mensaje"] = "Comprobante " + numero + " anulado.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // ======================= METODOS DE APOYO =======================
+
+        // Suma de los importes de los asientos que ocupa la reserva
+        private async Task<decimal> TotalReservaAsync(string reservaId)
+        {
+            var asignaciones = await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.Eq(a => a.reservaId, reservaId));
+            return asignaciones.Sum(a => a.importeTramo);
+        }
+
+        private async Task CargarListasAsync(Compra compra, string? estadoActual)
+        {
+            // Reservas pendientes que aun no tienen compra
+            var compras = await _context.Compras.Find(Builders<Compra>.Filter.Empty).ToListAsync();
+            var conCompra = compras.Select(c => c.reservaId).ToHashSet();
+            var pendientes = await _context.Reservas
+                .Find(r => r.estado == "PENDIENTE")
+                .SortByDescending(r => r.idSql)
+                .ToListAsync();
+            ViewData["Reservas"] = new SelectList(pendientes.Where(r => !conCompra.Contains(r._id) || r._id == compra.reservaId), "_id", "Texto", compra.reservaId);
+            if (ObjectId.TryParse(compra.reservaId, out _))
+            {
+                ViewData["Total"] = Catalogo.Dinero(await TotalReservaAsync(compra.reservaId));
+            }
+
+            var estados = await _context.ObtenerCatalogoAsync("EstadoCompra");
+            if (estadoActual != null)
+            {
+                estados = estados.Where(e => Compra.EstadosPermitidos(estadoActual).Contains(e.codigo)).ToList();
+            }
+            ViewData["Estados"] = new SelectList(estados, "codigo", "descripcion", compra.estado);
+        }
+
+        private async Task CargarListasPagoAsync(Compra compra)
+        {
+            await CargarReservasAsync(new List<Compra> { compra });
+            ViewData["Compra"] = compra;
+            ViewData["Metodos"] = new SelectList((await _context.ObtenerCatalogoAsync("MetodoPago")).Where(c => c.activo != false), "codigo", "descripcion");
+            var marcas = (await _context.ObtenerCatalogoAsync("MarcaTarjeta")).Where(c => c.activa != false).ToList();
+            ViewData["Marcas"] = new SelectList(marcas, "codigo", "descripcion");
+            ViewData["ReglasMarcas"] = marcas;
+        }
+
+        private async Task CargarListasComprobanteAsync(Compra compra, ComprobanteCompra comprobante)
+        {
+            await CargarReservasAsync(new List<Compra> { compra });
+            ViewData["Compra"] = compra;
+            ViewData["Tipos"] = new SelectList(await _context.ObtenerCatalogoAsync("TipoComprobante"), "codigo", "descripcion", comprobante.tipo);
+        }
+
+        private async Task CargarReservasAsync(List<Compra> compras)
+        {
+            var reservas = await _context.Reservas
+                .Find(Builders<Reserva>.Filter.In(r => r._id, compras.Select(c => c.reservaId)))
+                .ToListAsync();
+            foreach (var c in compras)
+            {
+                c.Reserva = reservas.FirstOrDefault(r => r._id == c.reservaId);
+            }
+        }
+    }
+}

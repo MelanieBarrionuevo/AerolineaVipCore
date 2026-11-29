@@ -96,8 +96,25 @@ builder.Services.AddControllersWithViews(options =>
     mensajes.SetNonPropertyValueMustBeANumberAccessor(() => "El campo debe ser un número.");
 });
 
+//******************** Sesiones (guia de Sesiones, Parte I) ********************
+// Memoria donde se guardan los datos de la sesion y acceso al HttpContext desde las vistas
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddHttpContextAccessor();
+
+// Configurar la sesion para mantener el estado del usuario
+builder.Services.AddSession(options =>
+{
+    // Configurar la sesion para un lapso de tiempo de 30 minutos
+    options.IdleTimeout = TimeSpan.FromMinutes(30);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+//********************************************************************************
+
 
 var app = builder.Build();
+app.UseSession();
+
 //************** Aplicar Migraciones Automáticamente **********************
 using (var scope = app.Services.CreateScope())
 {

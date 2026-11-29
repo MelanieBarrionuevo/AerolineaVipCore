@@ -61,7 +61,7 @@
     </tbody>
 </table>
 </div>
-<button type="button" class="btn btn-sm btn-outline-primary" id="agregarFrecuencia">Agregar frecuencia</button>
+<button type="button" class="btn btn-sm btn-outline-primary" id="agregarFrecuencia" data-agregar-fila data-tabla="#tablaFrecuencias" data-plantilla="#filaFrecuencia">Agregar frecuencia</button>
 
 <template id="filaFrecuencia">
     <tr>
@@ -85,17 +85,3 @@
     </tr>
 </template>
 
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        var tabla = document.querySelector("#tablaFrecuencias tbody");
-        document.getElementById("agregarFrecuencia").addEventListener("click", function () {
-            var k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-            tabla.insertAdjacentHTML("beforeend", document.getElementById("filaFrecuencia").innerHTML.replaceAll("__k__", k));
-        });
-        tabla.addEventListener("click", function (e) {
-            if (e.target.classList.contains("quitar-fila")) {
-                e.target.closest("tr").remove();
-            }
-        });
-    });
-</script>

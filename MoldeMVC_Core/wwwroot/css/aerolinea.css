@@ -1,0 +1,269 @@
+﻿/* =====================================================================
+   Aerolinea VIP - estilos propios (site.css queda como viene en el molde)
+   Segun los wireframes (11.4): identidad sobria azul oscuro, blanco, gris
+   y dorado; colores OBLIGATORIOS de asientos: verde = disponible,
+   morado = reservado, rojo = ocupado; foco visible y "*" en obligatorios.
+   ===================================================================== */
+
+:root {
+    --av-azul: #0f2c52; /* azul oscuro: encabezados y botones principales */
+    --av-azul-claro: #1f5aa6;
+    --av-dorado: #a9852f; /* dorado: acentos */
+    --av-gris: #5b6b80;
+    --av-gris-claro: #f4f6f9;
+    --av-borde: #dee2e6;
+    /* Semantica obligatoria de asientos (wireframes, 6.2) */
+    --av-disponible: #198754; /* verde */
+    --av-reservado: #6f42c1; /* morado */
+    --av-ocupado: #dc3545; /* rojo */
+}
+
+/* ---------- Identidad general ---------- */
+body {
+    background-color: var(--av-gris-claro);
+}
+
+main h1 {
+    color: var(--av-azul);
+    font-size: 1.75rem;
+}
+
+.navbar-aerolinea {
+    background-color: #fff;
+    border-bottom: 3px solid var(--av-dorado) !important;
+}
+
+    .navbar-aerolinea .navbar-brand {
+        color: var(--av-azul);
+        font-weight: 700;
+        letter-spacing: .02em;
+    }
+
+        .navbar-aerolinea .navbar-brand span {
+            color: var(--av-dorado);
+        }
+
+.btn-primary {
+    --bs-btn-bg: var(--av-azul);
+    --bs-btn-border-color: var(--av-azul);
+    --bs-btn-hover-bg: var(--av-azul-claro);
+    --bs-btn-hover-border-color: var(--av-azul-claro);
+    --bs-btn-active-bg: var(--av-azul-claro);
+    --bs-btn-active-border-color: var(--av-azul-claro);
+}
+
+/* A2: foco visible al navegar con teclado */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+    outline: 3px solid var(--av-dorado);
+    outline-offset: 2px;
+}
+
+/* A1: marca de campo obligatorio (la agrega aerolinea.js a las etiquetas) */
+.obligatorio {
+    color: var(--av-ocupado);
+    font-weight: 700;
+}
+
+/* ---------- Estados (texto + color, A5) ---------- */
+.text-bg-morado {
+    color: #fff !important;
+    background-color: var(--av-reservado) !important;
+}
+
+/* ---------- Asientos del Phenom 300E (pantallas 7 y 8) ---------- */
+.asiento-disponible {
+    color: #fff !important;
+    background-color: var(--av-disponible) !important;
+}
+
+.asiento-reservado {
+    color: #fff !important;
+    background-color: var(--av-reservado) !important;
+}
+
+.asiento-ocupado {
+    color: #fff !important;
+    background-color: var(--av-ocupado) !important;
+}
+
+.cabina {
+    display: grid;
+    grid-template-columns: 90px repeat(5, minmax(64px, 1fr)) 70px;
+    grid-template-rows: auto 28px auto;
+    gap: 8px;
+    max-width: 640px;
+    padding: 12px;
+    border: 2px solid var(--av-azul);
+    border-radius: 60px 12px 12px 60px;
+    background: #fff;
+    font-size: .85rem;
+}
+
+.cabina-mando,
+.cabina-servicio {
+    grid-row: 1 / span 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--av-gris);
+    background: var(--av-gris-claro);
+    border-radius: 8px;
+}
+
+.cabina-pasillo {
+    grid-column: 2 / span 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--av-gris);
+    border-top: 1px dashed var(--av-borde);
+    border-bottom: 1px dashed var(--av-borde);
+    letter-spacing: .3em;
+}
+
+.cabina-asiento,
+.cabina-mesa,
+.cabina-puerta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    border-radius: 8px;
+    text-align: center;
+}
+
+    .cabina-asiento strong {
+        font-size: 1rem;
+    }
+
+.cabina-mesa,
+.cabina-puerta {
+    color: var(--av-gris);
+    border: 1px dashed var(--av-borde);
+}
+
+.leyenda-asientos .badge {
+    margin-right: .25rem;
+}
+
+/* ---------- Clases que reemplazan los estilos en linea ---------- */
+.tarjeta-angosta {
+    max-width: 500px;
+    width: 100%;
+}
+
+.tarjeta-media {
+    max-width: 600px;
+}
+
+.panel-fijo {
+    position: sticky;
+    top: 1rem;
+}
+
+.col-60 {
+    width: 60%;
+}
+
+.col-40 {
+    width: 40%;
+}
+
+.col-orden {
+    width: 90px;
+}
+
+.col-codigo {
+    width: 90px;
+}
+
+.col-fila {
+    width: 80px;
+}
+
+.col-lado {
+    width: 140px;
+}
+
+.fila-separada {
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.tabla-oscura thead {
+    background-color: #212529;
+    color: #fff;
+}
+
+.tabla-oscura th,
+.tabla-oscura td {
+    padding: 12px 16px;
+}
+
+.tabla-oscura tbody tr {
+    border-bottom: 1px solid var(--av-borde);
+}
+
+.badge-rol {
+    font-weight: 500;
+    font-size: .85rem;
+    padding: 5px 10px;
+}
+
+/* Movil: la cabina se desplaza horizontalmente sin romper la pagina */
+@media (max-width: 575.98px) {
+    .cabina-contenedor {
+        overflow-x: auto;
+    }
+
+    .cabina {
+        min-width: 560px;
+    }
+}
+
+/* Posiciones dentro del plano de la cabina (columna y fila de la rejilla) */
+.pos-c1 {
+    grid-column: 1;
+}
+
+.pos-c2 {
+    grid-column: 2;
+}
+
+.pos-c3 {
+    grid-column: 3;
+}
+
+.pos-c4 {
+    grid-column: 4;
+}
+
+.pos-c5 {
+    grid-column: 5;
+}
+
+.pos-c6 {
+    grid-column: 6;
+}
+
+.pos-c7 {
+    grid-column: 7;
+}
+
+.pos-f1 {
+    grid-row: 1;
+}
+
+.pos-f2 {
+    grid-row: 2;
+}
+
+.pos-f3 {
+    grid-row: 3;
+}

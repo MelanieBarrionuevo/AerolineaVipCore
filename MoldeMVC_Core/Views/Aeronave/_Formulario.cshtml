@@ -39,9 +39,9 @@
                 <input type="hidden" asp-for="asientos[i].numeroAsiento" />
                 @Model.asientos[i].numeroAsiento
             </td>
-            <td style="width: 90px"><input asp-for="asientos[i].codigo" class="form-control form-control-sm" /></td>
-            <td style="width: 80px"><input asp-for="asientos[i].fila" class="form-control form-control-sm" /></td>
-            <td style="width: 140px">
+            <td class="col-codigo"><input asp-for="asientos[i].codigo" class="form-control form-control-sm" /></td>
+            <td class="col-fila"><input asp-for="asientos[i].fila" class="form-control form-control-sm" /></td>
+            <td class="col-lado">
                 <select asp-for="asientos[i].lado" class="form-select form-select-sm">
                     <option value="D">Derecho</option>
                     <option value="I">Izquierdo</option>

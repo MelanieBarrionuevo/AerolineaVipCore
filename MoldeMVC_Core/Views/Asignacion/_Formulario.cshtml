@@ -14,7 +14,7 @@
         <label asp-for="reservaId" class="form-label"></label>
         @if (esNuevo)
         {
-            <select asp-for="reservaId" asp-items="reservas" class="form-select recargar">
+            <select asp-for="reservaId" asp-items="reservas" class="form-select" data-recargar="reservaId,vueloId">
                 <option value="">-- Seleccione --</option>
             </select>
         }
@@ -29,7 +29,7 @@
         <label asp-for="vueloId" class="form-label"></label>
         @if (esNuevo)
         {
-            <select asp-for="vueloId" asp-items="vuelos" class="form-select recargar">
+            <select asp-for="vueloId" asp-items="vuelos" class="form-select" data-recargar="reservaId,vueloId">
                 <option value="">-- Seleccione --</option>
             </select>
             <div class="form-text">Vuelos futuros con aeronave asignada. Al elegirlo se muestran sus asientos y su tarifa.</div>
@@ -88,15 +88,3 @@
     }
 </div>
 
-<script>
-    // Al cambiar la reserva o el vuelo se recarga la pagina para mostrar los asientos libres
-    document.addEventListener("DOMContentLoaded", function () {
-        document.querySelectorAll("select.recargar").forEach(function (s) {
-            s.addEventListener("change", function () {
-                var reserva = document.getElementById("reservaId").value;
-                var vuelo = document.getElementById("vueloId").value;
-                window.location.search = "?reservaId=" + encodeURIComponent(reserva) + "&vueloId=" + encodeURIComponent(vuelo);
-            });
-        });
-    });
-</script>

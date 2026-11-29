@@ -7,7 +7,7 @@
         <input type="hidden" asp-for="estado" />
         <div class="col-md-6">
             <label asp-for="reservaId" class="form-label"></label>
-            <select asp-for="reservaId" asp-items="ViewBag.Reservas" class="form-select" onchange="window.location.search = '?reservaId=' + encodeURIComponent(this.value)">
+            <select asp-for="reservaId" asp-items="ViewBag.Reservas" class="form-select" data-recargar="reservaId">
                 <option value="">-- Seleccione --</option>
             </select>
             <span asp-validation-for="reservaId" class="text-danger"></span>

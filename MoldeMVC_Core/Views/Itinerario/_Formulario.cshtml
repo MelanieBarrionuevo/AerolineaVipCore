@@ -27,7 +27,7 @@
 <div class="table-responsive">
 <table class="table table-sm align-middle" id="tablaTramos">
     <thead>
-        <tr><th style="width: 90px">Orden</th><th>Vuelo</th><th></th></tr>
+        <tr><th class="col-orden">Orden</th><th>Vuelo</th><th></th></tr>
     </thead>
     <tbody>
     @foreach (var t in Model.tramos)
@@ -54,7 +54,7 @@
     </tbody>
 </table>
 </div>
-<button type="button" class="btn btn-sm btn-outline-primary" id="agregarTramo">Agregar tramo</button>
+<button type="button" class="btn btn-sm btn-outline-primary" id="agregarTramo" data-agregar-fila data-tabla="#tablaTramos" data-plantilla="#filaTramo" data-numerar='input[name$=".orden"]'>Agregar tramo</button>
 
 <template id="filaTramo">
     <tr>
@@ -76,19 +76,3 @@
     </tr>
 </template>
 
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        var tabla = document.querySelector("#tablaTramos tbody");
-        document.getElementById("agregarTramo").addEventListener("click", function () {
-            var k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-            tabla.insertAdjacentHTML("beforeend", document.getElementById("filaTramo").innerHTML.replaceAll("__k__", k));
-            var ordenes = tabla.querySelectorAll('input[name$=".orden"]');
-            ordenes[ordenes.length - 1].value = ordenes.length;
-        });
-        tabla.addEventListener("click", function (e) {
-            if (e.target.classList.contains("quitar-fila")) {
-                e.target.closest("tr").remove();
-            }
-        });
-    });
-</script>

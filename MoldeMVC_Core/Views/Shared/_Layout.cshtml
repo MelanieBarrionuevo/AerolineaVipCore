@@ -28,6 +28,35 @@
                                 </a>
                             </li>
 
+                                                        <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle text-dark" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Administración
+                                </a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Vuelo" asp-action="Index">Vuelos</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Itinerario" asp-action="Index">Itinerarios</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Ruta" asp-action="Index">Rutas y frecuencias</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Aeropuerto" asp-action="Index">Aeropuertos</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Aeronave" asp-action="Index">Aeronaves</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Pasajero" asp-action="Index">Pasajeros</a></li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Catalogo" asp-action="Index">Catálogos</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="DatosEmisor" asp-action="Index">Datos del emisor</a></li>
+                                </ul>
+                            </li>
+
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle text-dark" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Operación
+                                </a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Reserva" asp-action="Index">Reservas</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Asignacion" asp-action="Index">Asignaciones y check-in</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Compra" asp-action="Index">Compras, pagos y comprobantes</a></li>
+                                </ul>
+                            </li>
+
+
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">
                                     Privacidad
@@ -51,6 +80,22 @@
     </header>
     <div class="container">
         <main role="main" class="pb-3">
+            
+            @if (TempData["Mensaje"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @TempData["Mensaje"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @TempData["Error"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+            }
+
             @RenderBody()
         </main>
     </div>

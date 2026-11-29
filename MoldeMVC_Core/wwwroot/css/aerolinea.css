@@ -267,3 +267,9 @@ button:focus-visible,
 .pos-f3 {
     grid-row: 3;
 }
+/* Aviso de privacidad desplazable (pantalla 3) */
+.aviso-privacidad {
+    max-height: 120px;
+    overflow-y: auto;
+    background: var(--av-gris-claro);
+}

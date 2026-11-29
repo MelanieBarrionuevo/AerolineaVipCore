@@ -4,6 +4,12 @@
 // toda regla se vuelve a validar en el servidor.
 // =====================================================================
 $(function () {
+        // ---------- Regla "debemarcar": una casilla que debe estar marcada (aviso de privacidad) ----------
+    // jquery.validate.unobtrusive omite las casillas en "required"; esta regla si las valida.
+    // Se registra aqui, antes de que unobtrusive lea los formularios.
+    if ($.validator && $.validator.unobtrusive) {
+        $.validator.unobtrusive.adapters.addBool("debemarcar", "required");
+    }
 
     // ---------- A1: "*" en las etiquetas de los campos obligatorios ----------
     // Los campos [Required] de los Metadata Types llegan con data-val-required
@@ -58,6 +64,18 @@ $(function () {
     $("[data-imprimir]").on("click", function () {
         window.print();
     });
+
+        // ---------- Estado de carga: «Creando cuenta…» con el boton deshabilitado (pantalla 3) ----------
+    $("form").on("submit", function () {
+        var form = $(this);
+        // Solo si la validacion de jQuery dejo pasar el formulario
+        if (form.valid && !form.valid()) return;
+        form.find("button[data-texto-cargando]").each(function () {
+            $(this).prop("disabled", true).text($(this).data("texto-cargando"));
+        });
+    });
+
+
 
     // ---------- Confirmacion antes de enviar (eliminar un rol, etc.) ----------
     // <form data-confirmar="¿Seguro de eliminar este rol?">

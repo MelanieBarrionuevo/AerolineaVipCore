@@ -1,0 +1,132 @@
+﻿using System.Globalization;
+using MongoDB.Bson.Serialization.Attributes;
+
+namespace MoldeMVC_Core.Models
+{
+    // ======================================================================
+    // Clase parcial de Compra: CALCULOS de la logica de negocio
+    // Propiedades calculadas ([BsonIgnore], no se guardan en MongoDB) y metodos
+    // con las reglas que usan los controladores.
+    // ======================================================================
+    public partial class Compra
+    {
+        [BsonIgnore]
+        public Reserva? Reserva { get; set; }
+
+        [BsonIgnore]
+        public string ReservaTexto => Reserva?.codigoReserva ?? "?";
+
+        [BsonIgnore]
+        public string Texto => "Compra " + idSql + " · " + ReservaTexto + " · " + ImporteTexto + " (" + estado + ")";
+
+        [BsonIgnore]
+        public string ImporteTexto => Catalogo.Dinero(importe) + " " + moneda;
+
+        [BsonIgnore]
+        public string FechaTexto => fechaCompra.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        // RF-034: una compra tiene un solo pago aprobado
+        [BsonIgnore]
+        public bool TienePagoAprobado => pagos.Any(p => p.estado == "APROBADO");
+
+        public static string[] EstadosPermitidos(string estadoActual)
+        {
+            return estadoActual switch
+            {
+                "PENDIENTE" => new[] { "PENDIENTE", "ANULADA" },
+                "PAGADA" => new[] { "PAGADA", "ANULADA" },
+                _ => new[] { estadoActual }
+            };
+        }
+
+        // RF-031: que comprobante se puede emitir segun el estado de la compra
+        public string? MotivoNoEmitir(string tipo)
+        {
+            if (tipo == "NOTA_CREDITO" && estado != "ANULADA")
+            {
+                return "La nota de crédito solo se emite para una compra anulada.";
+            }
+            if (tipo != "NOTA_CREDITO" && estado != "PAGADA")
+            {
+                return "Este comprobante solo se emite para una compra pagada.";
+            }
+            if (comprobantes.Any(c => c.tipo == tipo && c.estado == "EMITIDO"))
+            {
+                return "La compra ya tiene un comprobante de ese tipo emitido.";
+            }
+            return null;
+        }
+
+        // Prefijo del numero segun el tipo de comprobante
+        public static string PrefijoComprobante(string tipo)
+        {
+            return tipo switch
+            {
+                "CONFIRMACION" => "CNF-",
+                "FACTURA" => "ACAD-",
+                "NOTA_CREDITO" => "NC-ACAD-",
+                _ => "CP-"
+            };
+        }
+
+        // Numeracion por tipo: CNF-000010, ACAD-000010, NC-ACAD-000002
+        public static string SiguienteNumero(IEnumerable<Compra> compras, string tipo)
+        {
+            var prefijo = PrefijoComprobante(tipo);
+            var mayor = compras
+                .SelectMany(c => c.comprobantes)
+                .Where(c => c.tipo == tipo && c.numero.StartsWith(prefijo))
+                .Select(c => int.TryParse(c.numero.Substring(prefijo.Length), out var n) ? n : 0)
+                .DefaultIfEmpty(0)
+                .Max();
+            return prefijo + (mayor + 1).ToString("D6");
+        }
+
+        // Valida la tarjeta con el catalogo MarcaTarjeta (longitud, prefijos y codigo de seguridad).
+        // Devuelve el mensaje de error o null si es valida.
+        public static string? ValidarTarjeta(Catalogo marca, string? numero, string? codigoSeguridad)
+        {
+            numero = (numero ?? "").Replace(" ", "");
+            codigoSeguridad ??= "";
+            if (!System.Text.RegularExpressions.Regex.IsMatch(numero, "^[0-9]+$"))
+            {
+                return "Ingrese el número de tarjeta (solo dígitos).";
+            }
+            if (marca.longitudNumero != null && numero.Length != marca.longitudNumero)
+            {
+                return "Una tarjeta " + marca.descripcion + " tiene " + marca.longitudNumero + " dígitos.";
+            }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(codigoSeguridad, "^[0-9]+$") ||
+                (marca.longitudCodigoSeguridad != null && codigoSeguridad.Length != marca.longitudCodigoSeguridad))
+            {
+                return "El código de seguridad de " + marca.descripcion + " tiene " + marca.longitudCodigoSeguridad + " dígitos.";
+            }
+            if (!string.IsNullOrWhiteSpace(marca.prefijosReferencia) && !CumplePrefijo(numero, marca.prefijosReferencia))
+            {
+                return "El número no corresponde a una tarjeta " + marca.descripcion + " (empieza con " + marca.prefijosReferencia + ").";
+            }
+            return null;
+        }
+
+        // prefijos: "4" o "51-55, 2221-2720" o "36, 38, 300-305"
+        private static bool CumplePrefijo(string numero, string prefijos)
+        {
+            foreach (var parte in prefijos.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                var rango = parte.Split('-');
+                var desde = rango[0];
+                var hasta = rango.Length > 1 ? rango[1] : rango[0];
+                if (numero.Length < desde.Length)
+                {
+                    continue;
+                }
+                var inicio = long.Parse(numero.Substring(0, desde.Length));
+                if (inicio >= long.Parse(desde) && inicio <= long.Parse(hasta))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+}

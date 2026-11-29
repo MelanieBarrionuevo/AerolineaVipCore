@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MoldeMVC_Core.Data;
 using System.Globalization;
+using MoldeMVC_Core.Utilitarios.Roles;
+using MoldeMVC_Core.Utilitarios.Services;
+
 
 //agregar nuevos *****************************************
 using Microsoft.Extensions.Options;
@@ -18,6 +21,7 @@ builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 
 // MongoDB: datos de la aerolinea
+// PATRON SINGLETON solo donde hace falta: el MongoClient es seguro entre hilos y mantiene
 // el pool de conexiones, por eso se crea UNA sola vez para toda la aplicacion.
 // La base y el contexto (con un IMongoCollection por coleccion) son Scoped: uno por peticion.
 builder.Services.Configure<MongoDbSettings>(
@@ -64,7 +68,13 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
 
     // Configuramos la validación de correo
     options.User.RequireUniqueEmail = false;
-}).AddEntityFrameworkStores<ApplicationDbContext>();
+})
+.AddRoles<IdentityRole>() // Habilita los roles (AspNetRoles, AspNetUserRoles y AspNetRoleClaims)
+.AddEntityFrameworkStores<ApplicationDbContext>();
+
+// Servicio que valida los permisos (claims "Permission") de cada rol
+builder.Services.AddScoped<ServicioPermisos>();
+
 //*******************************************************************************
 //builder.Services.AddControllersWithViews();
 // Solo son obligatorios los campos marcados con [Required] en los Metadata Types (clases Partial_)
@@ -103,6 +113,9 @@ using (var scope = app.Services.CreateScope())
         var logger = services.GetRequiredService<ILogger<Program>>();
         logger.LogError(ex, "An error occurred while migrating the database.");
     }
+
+    // Crea los roles, los usuarios iniciales y los permisos predeterminados
+    await RolesUsuarios.InitializeRoles(services);
 }
 //***********************************************************************
 

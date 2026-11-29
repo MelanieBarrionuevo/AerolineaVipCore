@@ -1,4 +1,9 @@
 ﻿@model Ruta
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Rutas, AccionesPermiso.Actualizar);
+}
 
 @{
     ViewData["Title"] = "Detalle de la ruta";
@@ -9,6 +14,9 @@
 <partial name="_Datos" model="Model" />
 
 <div>
-    <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Editar</a>
+    @if (puedeActualizar)
+    {
+        <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Editar</a>
+    }
     <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
 </div>

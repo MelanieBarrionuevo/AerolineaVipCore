@@ -1,4 +1,11 @@
 ﻿@model IEnumerable<Aeronave>
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeCrear = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Aeronaves, AccionesPermiso.Crear);
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Aeronaves, AccionesPermiso.Actualizar);
+    var puedeEliminar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Aeronaves, AccionesPermiso.Eliminar);
+}
 
 @{
     ViewData["Title"] = "Aeronaves";
@@ -6,7 +13,10 @@
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h1>Aeronaves</h1>
-    <a asp-action="Create" class="btn btn-primary">Nueva aeronave</a>
+    @if (puedeCrear)
+    {
+        <a asp-action="Create" class="btn btn-primary">Nueva aeronave</a>
+    }
 </div>
 
 <div class="table-responsive">
@@ -28,9 +38,15 @@
             <td class="text-end">@item.modelo.capacidadAsientos</td>
             <td><span class="badge @Catalogo.ClaseEstado(item.estado)">@item.estado</span></td>
             <td class="text-nowrap">
-                <a asp-action="Details" asp-route-id="@item._id">Detalle</a> |
-                <a asp-action="Edit" asp-route-id="@item._id">Editar</a> |
-                <a asp-action="Delete" asp-route-id="@item._id">Eliminar</a>
+                <a asp-action="Details" asp-route-id="@item._id">Detalle</a>
+                @if (puedeActualizar)
+                {
+                    <span> | </span><a asp-action="Edit" asp-route-id="@item._id">Editar</a>
+                }
+                @if (puedeEliminar)
+                {
+                    <span> | </span><a asp-action="Delete" asp-route-id="@item._id">Eliminar</a>
+                }
             </td>
         </tr>
 }

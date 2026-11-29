@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -11,6 +12,7 @@ namespace MoldeMVC_Core.Controllers
     [Authorize]
     public class AeropuertoController : Controller
     {
+        // Contexto de MongoDB (Scoped): un IMongoCollection por coleccion; usa el MongoClient Singleton
         private readonly AerolineaMongoContext _context;
 
         public AeropuertoController(AerolineaMongoContext context)
@@ -21,6 +23,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Aeropuerto
+        [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index()
         {
             var aeropuertos = await _context.Aeropuertos
@@ -31,6 +34,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Aeropuerto/Details/5
+        [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var aeropuerto = await _context.Aeropuertos
@@ -46,12 +50,14 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Aeropuerto/Create
+        [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Crear)]
         public IActionResult Create()
         {
             return View(new Aeropuerto());
         }
 
         // POST: Aeropuerto/Create
+        [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("codigoIATA,nombre,localidad,activo")] Aeropuerto aeropuerto)
@@ -79,6 +85,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Aeropuerto/Edit/5
+        [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var aeropuerto = await _context.Aeropuertos
@@ -92,6 +99,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Aeropuerto/Edit/5
+        [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,codigoIATA,nombre,localidad,activo")] Aeropuerto aeropuerto)
@@ -133,6 +141,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Aeropuerto/Delete/5
+        [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var aeropuerto = await _context.Aeropuertos
@@ -146,6 +155,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Aeropuerto/Delete/5
+        [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -165,8 +175,17 @@ namespace MoldeMVC_Core.Controllers
                 return View("Delete", aeropuerto);
             }
 
-            await _context.Aeropuertos.DeleteOneAsync(AerolineaMongoContext.FiltroId<Aeropuerto>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.Aeropuertos.DeleteOneAsync(AerolineaMongoContext.FiltroId<Aeropuerto>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
+                return View("Delete", aeropuerto);
+            }
         }
     }
 }

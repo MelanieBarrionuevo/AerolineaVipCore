@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -11,6 +12,7 @@ namespace MoldeMVC_Core.Controllers
     [Authorize]
     public class RutaController : Controller
     {
+        // Contexto de MongoDB (Scoped): un IMongoCollection por coleccion; usa el MongoClient Singleton
         private readonly AerolineaMongoContext _context;
 
         public RutaController(AerolineaMongoContext context)
@@ -21,6 +23,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Ruta
+        [AutorizarPermiso(ModulosSistema.Rutas, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index()
         {
             var rutas = await _context.Rutas
@@ -31,6 +34,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Ruta/Details/5
+        [AutorizarPermiso(ModulosSistema.Rutas, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var ruta = await _context.Rutas
@@ -46,6 +50,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Ruta/Create
+        [AutorizarPermiso(ModulosSistema.Rutas, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
             var ruta = new Ruta();
@@ -55,6 +60,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Ruta/Create
+        [AutorizarPermiso(ModulosSistema.Rutas, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("origen,destino,tarifaReferencial,activa,frecuencias")] Ruta ruta)
@@ -88,6 +94,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Ruta/Edit/5
+        [AutorizarPermiso(ModulosSistema.Rutas, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var ruta = await _context.Rutas
@@ -102,6 +109,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Ruta/Edit/5
+        [AutorizarPermiso(ModulosSistema.Rutas, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,origen,destino,tarifaReferencial,activa,frecuencias")] Ruta ruta)
@@ -142,6 +150,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Ruta/Delete/5
+        [AutorizarPermiso(ModulosSistema.Rutas, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var ruta = await _context.Rutas
@@ -155,6 +164,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Ruta/Delete/5
+        [AutorizarPermiso(ModulosSistema.Rutas, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -173,8 +183,17 @@ namespace MoldeMVC_Core.Controllers
                 return View("Delete", ruta);
             }
 
-            await _context.Rutas.DeleteOneAsync(AerolineaMongoContext.FiltroId<Ruta>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.Rutas.DeleteOneAsync(AerolineaMongoContext.FiltroId<Ruta>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
+                return View("Delete", ruta);
+            }
         }
 
         // ======================= METODOS DE APOYO =======================

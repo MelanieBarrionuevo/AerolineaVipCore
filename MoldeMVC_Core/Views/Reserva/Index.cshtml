@@ -1,1 +1,66 @@
-﻿ data-enviar-al-cambiar
+﻿@model IEnumerable<Reserva>
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeCrear = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Reservas, AccionesPermiso.Crear);
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Reservas, AccionesPermiso.Actualizar);
+    var puedeEliminar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Reservas, AccionesPermiso.Eliminar);
+}
+
+@{
+    ViewData["Title"] = "Reservas";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1>Reservas</h1>
+    @if (puedeCrear)
+    {
+        <a asp-action="Create" class="btn btn-primary">Nueva reserva</a>
+    }
+</div>
+
+<form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-sm-4">
+        <label class="form-label" for="estado">Estado</label>
+        <select id="estado" name="estado" asp-items="ViewBag.Estados" class="form-select" data-enviar-al-cambiar>
+            <option value="">Todos</option>
+        </select>
+    </div>
+</form>
+
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead>
+        <tr>
+            <th>@Html.DisplayNameFor(m => m.codigoReserva)</th>
+            <th>@Html.DisplayNameFor(m => m.usuarioId)</th>
+            <th>@Html.DisplayNameFor(m => m.fechaCreacion)</th>
+            <th>@Html.DisplayNameFor(m => m.fechaExpiracion)</th>
+            <th>@Html.DisplayNameFor(m => m.estado)</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var item in Model) {
+        <tr>
+            <td><strong>@item.codigoReserva</strong></td>
+            <td>@item.UsuarioTexto</td>
+            <td class="text-nowrap">@item.FechaCreacionTexto</td>
+            <td class="text-nowrap">@item.ExpiraTexto</td>
+            <td><span class="badge @Catalogo.ClaseEstado(item.estado)">@item.estado</span></td>
+            <td class="text-nowrap">
+                <a asp-action="Details" asp-route-id="@item._id">Detalle</a>
+                @if (puedeActualizar)
+                {
+                    <span> | </span><a asp-action="Edit" asp-route-id="@item._id">Estado</a>
+                }
+                @if (puedeEliminar)
+                {
+                    <span> | </span><a asp-action="Delete" asp-route-id="@item._id">Eliminar</a>
+                }
+            </td>
+        </tr>
+}
+    </tbody>
+</table>
+</div>

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Reserva?estado=...  (pantalla 13)
+        [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index(string? estado)
         {
             var filtro = string.IsNullOrEmpty(estado) ? Builders<Reserva>.Filter.Empty : Builders<Reserva>.Filter.Eq(r => r.estado, estado);
@@ -45,6 +47,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Reserva/Details/5  (pasajeros, vuelos, asientos y compra)
+        [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var reserva = await _context.Reservas
@@ -77,6 +80,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Reserva/Create
+        [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
             // PENDIENTE (DP del grupo): tiempo de expiracion de una reserva pendiente. Por defecto 24 horas.
@@ -86,6 +90,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Reserva/Create
+        [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("usuarioId,fechaExpiracion,estado")] Reserva reserva)
@@ -127,6 +132,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Reserva/Edit/5  (pantalla 14: cambio de estado y cancelacion)
+        [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var reserva = await _context.Reservas
@@ -141,6 +147,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Reserva/Edit/5
+        [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,usuarioId,fechaExpiracion,estado")] Reserva reserva)
@@ -200,6 +207,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Reserva/Delete/5
+        [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var reserva = await _context.Reservas
@@ -214,6 +222,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Reserva/Delete/5
+        [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -233,8 +242,17 @@ namespace MoldeMVC_Core.Controllers
                 return View("Delete", reserva);
             }
 
-            await _context.Reservas.DeleteOneAsync(AerolineaMongoContext.FiltroId<Reserva>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.Reservas.DeleteOneAsync(AerolineaMongoContext.FiltroId<Reserva>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
+                return View("Delete", reserva);
+            }
         }
 
         // ======================= METODOS DE APOYO =======================

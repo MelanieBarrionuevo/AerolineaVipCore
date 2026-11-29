@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -23,12 +24,14 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: DatosEmisor
+        [AutorizarPermiso(ModulosSistema.DatosEmisor, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index()
         {
             return View(await _context.DatosEmisor.Find(Builders<DatosEmisor>.Filter.Empty).ToListAsync());
         }
 
         // GET: DatosEmisor/Details/5
+        [AutorizarPermiso(ModulosSistema.DatosEmisor, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var datos = await _context.DatosEmisor
@@ -44,6 +47,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: DatosEmisor/Create  (solo si aun no existe)
+        [AutorizarPermiso(ModulosSistema.DatosEmisor, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
             if (await _context.DatosEmisor.Find(Builders<DatosEmisor>.Filter.Empty).AnyAsync())
@@ -55,6 +59,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: DatosEmisor/Create
+        [AutorizarPermiso(ModulosSistema.DatosEmisor, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("nombreComercial,identificacion,direccion,telefono,correo,leyendaComprobante")] DatosEmisor datos)
@@ -86,6 +91,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: DatosEmisor/Edit/5
+        [AutorizarPermiso(ModulosSistema.DatosEmisor, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var datos = await _context.DatosEmisor
@@ -99,6 +105,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: DatosEmisor/Edit/5
+        [AutorizarPermiso(ModulosSistema.DatosEmisor, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,nombreComercial,identificacion,direccion,telefono,correo,leyendaComprobante")] DatosEmisor datos)
@@ -132,6 +139,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: DatosEmisor/Delete/5
+        [AutorizarPermiso(ModulosSistema.DatosEmisor, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var datos = await _context.DatosEmisor
@@ -145,6 +153,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: DatosEmisor/Delete/5
+        [AutorizarPermiso(ModulosSistema.DatosEmisor, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -153,8 +162,17 @@ namespace MoldeMVC_Core.Controllers
             {
                 return NotFound();
             }
-            await _context.DatosEmisor.DeleteOneAsync(AerolineaMongoContext.FiltroId<DatosEmisor>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.DatosEmisor.DeleteOneAsync(AerolineaMongoContext.FiltroId<DatosEmisor>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                TempData["Error"] = "No se pudo eliminar el registro. Intente de nuevo.";
+                return RedirectToAction(nameof(Delete), new { id });
+            }
         }
     }
 }

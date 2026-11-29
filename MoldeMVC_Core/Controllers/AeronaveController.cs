@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -22,6 +23,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Aeronave
+        [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index()
         {
             var aeronaves = await _context.Aeronaves
@@ -32,6 +34,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Aeronave/Details/5  (pantalla 19: revisar asignaciones)
+        [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var aeronave = await _context.Aeronaves
@@ -53,6 +56,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Aeronave/Create
+        [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
             var aeronave = new Aeronave
@@ -65,6 +69,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Aeronave/Create
+        [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("matricula,estado,modelo,asientos")] Aeronave aeronave)
@@ -99,6 +104,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Aeronave/Edit/5
+        [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var aeronave = await _context.Aeronaves
@@ -113,6 +119,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Aeronave/Edit/5
+        [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,matricula,estado,modelo,asientos")] Aeronave aeronave)
@@ -158,6 +165,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Aeronave/Delete/5
+        [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var aeronave = await _context.Aeronaves
@@ -171,6 +179,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Aeronave/Delete/5
+        [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -189,8 +198,17 @@ namespace MoldeMVC_Core.Controllers
                 return View("Delete", aeronave);
             }
 
-            await _context.Aeronaves.DeleteOneAsync(AerolineaMongoContext.FiltroId<Aeronave>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.Aeronaves.DeleteOneAsync(AerolineaMongoContext.FiltroId<Aeronave>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
+                return View("Delete", aeronave);
+            }
         }
 
         // ======================= METODOS DE APOYO =======================

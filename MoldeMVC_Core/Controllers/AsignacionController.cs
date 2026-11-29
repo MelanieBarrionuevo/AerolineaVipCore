@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -23,6 +24,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Asignacion
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index()
         {
             var asignaciones = await _context.Asignaciones
@@ -34,6 +36,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Asignacion/Details/5  (pantalla 15: check-in)
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var asignacion = await _context.Asignaciones
@@ -50,6 +53,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Asignacion/Create?reservaId=...&vueloId=...  (pantallas 8 y 9)
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create(string? reservaId, string? vueloId)
         {
             var asignacion = new Asignacion { reservaId = reservaId ?? "", vueloId = vueloId ?? "", estado = "PENDIENTE" };
@@ -65,6 +69,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Asignacion/Create
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("reservaId,vueloId,pasajeroId,numeroAsiento,importeTramo,estado")] Asignacion asignacion)
@@ -104,6 +109,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Asignacion/Edit/5
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var asignacion = await _context.Asignaciones
@@ -118,6 +124,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Asignacion/Edit/5  (cambia asiento, importe o estado; reserva, vuelo y pasajero no cambian)
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,reservaId,vueloId,pasajeroId,numeroAsiento,importeTramo,estado")] Asignacion asignacion)
@@ -172,6 +179,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Asignacion/Delete/5
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var asignacion = await _context.Asignaciones
@@ -186,6 +194,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Asignacion/Delete/5
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -205,13 +214,23 @@ namespace MoldeMVC_Core.Controllers
                 return View("Delete", asignacion);
             }
 
-            await _context.Asignaciones.DeleteOneAsync(AerolineaMongoContext.FiltroId<Asignacion>(id));
-            return RedirectToAction("Details", "Reserva", new { id = asignacion.reservaId });
+            try
+            {
+                await _context.Asignaciones.DeleteOneAsync(AerolineaMongoContext.FiltroId<Asignacion>(id));
+                return RedirectToAction("Details", "Reserva", new { id = asignacion.reservaId });
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
+                return View("Delete", asignacion);
+            }
         }
 
         // ======================= CHECK-IN =======================
 
         // POST: Asignacion/CheckIn/5  (RF-035)
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CheckIn(string id)
@@ -243,12 +262,21 @@ namespace MoldeMVC_Core.Controllers
                 fechaRegistro = AerolineaMongoContext.Ahora(),
                 estado = "COMPLETADO"
             };
-            await _context.Asignaciones.UpdateManyAsync(Builders<Asignacion>.Filter.Eq(a => a._id, id), Builders<Asignacion>.Update.Set(a => a.checkIn, checkIn));
-            TempData["Mensaje"] = "Check-in registrado.";
+            try
+            {
+                await _context.Asignaciones.UpdateManyAsync(Builders<Asignacion>.Filter.Eq(a => a._id, id), Builders<Asignacion>.Update.Set(a => a.checkIn, checkIn));
+                TempData["Mensaje"] = "Check-in registrado.";
+            }
+            catch (MongoException)
+            {
+                TempData["Error"] = "No se pudo guardar el cambio. Intente de nuevo.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
             return RedirectToAction(nameof(Details), new { id });
         }
 
         // POST: Asignacion/AnularCheckIn/5
+        [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AnularCheckIn(string id)
@@ -260,8 +288,16 @@ namespace MoldeMVC_Core.Controllers
             {
                 return NotFound();
             }
-            await _context.Asignaciones.UpdateManyAsync(Builders<Asignacion>.Filter.Eq(a => a._id, id), Builders<Asignacion>.Update.Set(a => a.checkIn!.estado, "ANULADO"));
-            TempData["Mensaje"] = "Check-in anulado.";
+            try
+            {
+                await _context.Asignaciones.UpdateManyAsync(Builders<Asignacion>.Filter.Eq(a => a._id, id), Builders<Asignacion>.Update.Set(a => a.checkIn!.estado, "ANULADO"));
+                TempData["Mensaje"] = "Check-in anulado.";
+            }
+            catch (MongoException)
+            {
+                TempData["Error"] = "No se pudo guardar el cambio. Intente de nuevo.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
             return RedirectToAction(nameof(Details), new { id });
         }
 

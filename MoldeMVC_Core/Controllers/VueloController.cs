@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -11,6 +12,7 @@ namespace MoldeMVC_Core.Controllers
     [Authorize]
     public class VueloController : Controller
     {
+        // Contexto de MongoDB (Scoped): un IMongoCollection por coleccion; usa el MongoClient Singleton
         private readonly AerolineaMongoContext _context;
 
         public VueloController(AerolineaMongoContext context)
@@ -21,6 +23,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Vuelo
+        [AutorizarPermiso(ModulosSistema.Vuelos, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index()
         {
             var vuelos = await _context.Vuelos
@@ -35,6 +38,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Vuelo/Details/5
+        [AutorizarPermiso(ModulosSistema.Vuelos, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var vuelo = await _context.Vuelos
@@ -64,6 +68,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Vuelo/Create
+        [AutorizarPermiso(ModulosSistema.Vuelos, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
             var vuelo = new Vuelo { fechaOperacion = DateTime.Today };
@@ -72,6 +77,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Vuelo/Create
+        [AutorizarPermiso(ModulosSistema.Vuelos, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("fechaOperacion,estado,frecuencia,aeronave")] Vuelo vuelo)
@@ -106,6 +112,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Vuelo/Edit/5
+        [AutorizarPermiso(ModulosSistema.Vuelos, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var vuelo = await _context.Vuelos
@@ -121,6 +128,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Vuelo/Edit/5
+        [AutorizarPermiso(ModulosSistema.Vuelos, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,fechaOperacion,estado,frecuencia,aeronave")] Vuelo vuelo)
@@ -169,6 +177,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Vuelo/Delete/5
+        [AutorizarPermiso(ModulosSistema.Vuelos, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var vuelo = await _context.Vuelos
@@ -183,6 +192,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Vuelo/Delete/5
+        [AutorizarPermiso(ModulosSistema.Vuelos, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -207,8 +217,17 @@ namespace MoldeMVC_Core.Controllers
                 return View("Delete", vuelo);
             }
 
-            await _context.Vuelos.DeleteOneAsync(AerolineaMongoContext.FiltroId<Vuelo>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.Vuelos.DeleteOneAsync(AerolineaMongoContext.FiltroId<Vuelo>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
+                return View("Delete", vuelo);
+            }
         }
 
         // ======================= METODOS DE APOYO =======================

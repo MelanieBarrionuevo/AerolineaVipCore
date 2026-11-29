@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -22,6 +23,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Pasajero?buscar=...  (pantalla 20)
+        [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index(string? buscar)
         {
             var filtro = Builders<Pasajero>.Filter.Empty;
@@ -43,6 +45,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Pasajero/Details/5
+        [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var pasajero = await _context.Pasajeros
@@ -69,6 +72,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Pasajero/Create
+        [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
             var pasajero = new Pasajero();
@@ -77,6 +81,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Pasajero/Create
+        [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("tipoDocumento,numeroDocumento,nombres,apellidos,fechaNacimiento,correo,telefono")] Pasajero pasajero)
@@ -111,6 +116,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Pasajero/Edit/5
+        [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var pasajero = await _context.Pasajeros
@@ -125,6 +131,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Pasajero/Edit/5
+        [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,tipoDocumento,numeroDocumento,nombres,apellidos,fechaNacimiento,correo,telefono")] Pasajero pasajero)
@@ -166,6 +173,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Pasajero/Delete/5
+        [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var pasajero = await _context.Pasajeros
@@ -179,6 +187,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Pasajero/Delete/5
+        [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -197,8 +206,17 @@ namespace MoldeMVC_Core.Controllers
                 return View("Delete", pasajero);
             }
 
-            await _context.Pasajeros.DeleteOneAsync(AerolineaMongoContext.FiltroId<Pasajero>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.Pasajeros.DeleteOneAsync(AerolineaMongoContext.FiltroId<Pasajero>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
+                return View("Delete", pasajero);
+            }
         }
 
         // ======================= METODOS DE APOYO =======================

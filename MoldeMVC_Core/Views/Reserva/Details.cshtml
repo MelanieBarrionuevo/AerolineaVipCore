@@ -1,4 +1,11 @@
 ﻿@model Reserva
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Reservas, AccionesPermiso.Actualizar);
+    var puedeAsignar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Asignaciones, AccionesPermiso.Crear);
+    var puedeComprar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Compras, AccionesPermiso.Crear);
+}
 
 @{
     ViewData["Title"] = "Detalle de la reserva";
@@ -10,7 +17,7 @@
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h5>Pasajeros, vuelos y asientos</h5>
-    @if (Model.estado == "PENDIENTE")
+    @if (puedeAsignar && Model.estado == "PENDIENTE")
     {
         <a asp-controller="Asignacion" asp-action="Create" asp-route-reservaId="@Model._id" class="btn btn-sm btn-primary">Asignar asiento</a>
     }
@@ -45,7 +52,7 @@ else
 <h5>Compra</h5>
 @if (Model.CompraDatos == null)
 {
-    @if (Model.estado == "PENDIENTE" && Model.Asignaciones.Count > 0)
+    @if (puedeComprar && Model.estado == "PENDIENTE" && Model.Asignaciones.Count > 0)
     {
         <a asp-controller="Compra" asp-action="Create" asp-route-reservaId="@Model._id" class="btn btn-sm btn-success">Comprar esta reserva</a>
     }
@@ -64,6 +71,9 @@ else
 }
 
 <div class="mt-3">
-    <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Cambiar estado / cancelar</a>
+    @if (puedeActualizar)
+    {
+        <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Cambiar estado / cancelar</a>
+    }
     <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
 </div>

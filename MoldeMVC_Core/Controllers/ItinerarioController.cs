@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -22,6 +23,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Itinerario
+        [AutorizarPermiso(ModulosSistema.Itinerarios, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index()
         {
             var itinerarios = await _context.Itinerarios
@@ -32,6 +34,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Itinerario/Details/5  (tramos con los datos de su vuelo)
+        [AutorizarPermiso(ModulosSistema.Itinerarios, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var itinerario = await _context.Itinerarios
@@ -54,6 +57,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Itinerario/Create
+        [AutorizarPermiso(ModulosSistema.Itinerarios, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
             var itinerario = new Itinerario();
@@ -63,6 +67,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Itinerario/Create
+        [AutorizarPermiso(ModulosSistema.Itinerarios, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("referencia,nombre,estado,tramos")] Itinerario itinerario)
@@ -96,6 +101,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Itinerario/Edit/5
+        [AutorizarPermiso(ModulosSistema.Itinerarios, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var itinerario = await _context.Itinerarios
@@ -111,6 +117,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Itinerario/Edit/5
+        [AutorizarPermiso(ModulosSistema.Itinerarios, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,referencia,nombre,estado,tramos")] Itinerario itinerario)
@@ -151,6 +158,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Itinerario/Delete/5
+        [AutorizarPermiso(ModulosSistema.Itinerarios, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var itinerario = await _context.Itinerarios
@@ -164,6 +172,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Itinerario/Delete/5  (los tramos van embebidos: se eliminan con el itinerario)
+        [AutorizarPermiso(ModulosSistema.Itinerarios, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -172,8 +181,17 @@ namespace MoldeMVC_Core.Controllers
             {
                 return NotFound();
             }
-            await _context.Itinerarios.DeleteOneAsync(AerolineaMongoContext.FiltroId<Itinerario>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.Itinerarios.DeleteOneAsync(AerolineaMongoContext.FiltroId<Itinerario>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                // RT-08: mensaje sin detalles tecnicos
+                TempData["Error"] = "No se pudo eliminar el registro. Intente de nuevo.";
+                return RedirectToAction(nameof(Delete), new { id });
+            }
         }
 
         // ======================= METODOS DE APOYO =======================

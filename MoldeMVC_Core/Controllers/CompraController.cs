@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
+using MoldeMVC_Core.Utilitarios.Filters;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -23,6 +24,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= LISTAR Y DETALLE =======================
 
         // GET: Compra
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index()
         {
             var compras = await _context.Compras
@@ -34,6 +36,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // GET: Compra/Details/5  (pantalla 12: pagos y comprobantes)
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
             var compra = await _context.Compras
@@ -50,6 +53,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Compra/Create?reservaId=...
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create(string? reservaId)
         {
             var compra = new Compra { reservaId = reservaId ?? "", estado = "PENDIENTE" };
@@ -58,6 +62,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Compra/Create
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Crear)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("reservaId,estado")] Compra compra)
@@ -113,6 +118,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= EDITAR =======================
 
         // GET: Compra/Edit/5  (solo el estado: anular)
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
             var compra = await _context.Compras
@@ -128,6 +134,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Compra/Edit/5
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,reservaId,estado")] Compra compra)
@@ -157,11 +164,19 @@ namespace MoldeMVC_Core.Controllers
                 return View(original);
             }
 
-            await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Set(c => c.estado, compra.estado));
-            // Al anular, el pago aprobado queda reversado
-            if (compra.estado == "ANULADA")
+            try
             {
-                await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Set("pagos.$[p].estado", "REVERSADO"), new UpdateOptions { ArrayFilters = new[] { new BsonDocumentArrayFilterDefinition<BsonDocument>(new BsonDocument("p.estado", "APROBADO")) } });
+                await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Set(c => c.estado, compra.estado));
+                // Al anular, el pago aprobado queda reversado
+                if (compra.estado == "ANULADA")
+                {
+                    await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Set("pagos.$[p].estado", "REVERSADO"), new UpdateOptions { ArrayFilters = new[] { new BsonDocumentArrayFilterDefinition<BsonDocument>(new BsonDocument("p.estado", "APROBADO")) } });
+                }
+            }
+            catch (MongoException)
+            {
+                TempData["Error"] = "No se pudo guardar el cambio. Intente de nuevo.";
+                return RedirectToAction(nameof(Details), new { id });
             }
             return RedirectToAction(nameof(Details), new { id });
         }
@@ -169,6 +184,7 @@ namespace MoldeMVC_Core.Controllers
         // ======================= ELIMINAR =======================
 
         // GET: Compra/Delete/5
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
             var compra = await _context.Compras
@@ -183,6 +199,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Compra/Delete/5
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Eliminar)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
@@ -201,13 +218,24 @@ namespace MoldeMVC_Core.Controllers
                 return View("Delete", compra);
             }
 
-            await _context.Compras.DeleteOneAsync(AerolineaMongoContext.FiltroId<Compra>(id));
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                await _context.Compras.DeleteOneAsync(AerolineaMongoContext.FiltroId<Compra>(id));
+                return RedirectToAction(nameof(Index));
+            }
+            catch (MongoException)
+            {
+                await CargarReservasAsync(new List<Compra> { compra });
+                // RT-08: mensaje sin detalles tecnicos
+                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
+                return View("Delete", compra);
+            }
         }
 
         // ======================= PAGO Y COMPROBANTES =======================
 
         // GET: Compra/Pagar/5  (pantalla 11: pago simulado)
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Pagar(string id)
         {
             var compra = await _context.Compras
@@ -223,6 +251,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Compra/Pagar/5  (el numero y el codigo de la tarjeta no se guardan: solo los 4 ultimos digitos)
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Pagar(string id, [Bind("estado,metodoPago,marcaTarjeta,nombreTitular")] PagoCompra pago, string? numeroTarjeta, string? codigoSeguridad)
@@ -287,27 +316,36 @@ namespace MoldeMVC_Core.Controllers
             {
                 cambios = cambios.Set(c => c.estado, "PAGADA");
             }
-            if ((await _context.Compras.UpdateManyAsync(filtro, cambios)).ModifiedCount == 0)
+            try
             {
-                TempData["Error"] = "Esta compra ya fue pagada.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
+                if ((await _context.Compras.UpdateManyAsync(filtro, cambios)).ModifiedCount == 0)
+                {
+                    TempData["Error"] = "Esta compra ya fue pagada.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
 
-            if (pago.estado == "APROBADO")
-            {
-                // RT-04: con el pago aprobado la reserva queda CONFIRMADA y sus asientos ocupados
-                await _context.Reservas.UpdateManyAsync(Builders<Reserva>.Filter.Eq(r => r._id, compra.reservaId) & Builders<Reserva>.Filter.Eq(r => r.estado, "PENDIENTE"), Builders<Reserva>.Update.Set(r => r.estado, "CONFIRMADA").Set(r => r.fechaExpiracion, null));
-                await _context.Asignaciones.UpdateManyAsync(Builders<Asignacion>.Filter.Eq(a => a.reservaId, compra.reservaId) & Builders<Asignacion>.Filter.Eq(a => a.estado, "PENDIENTE"), Builders<Asignacion>.Update.Set(a => a.estado, "CONFIRMADA"));
-                TempData["Mensaje"] = "Pago aprobado. La compra quedó pagada y la reserva confirmada.";
+                if (pago.estado == "APROBADO")
+                {
+                    // RT-04: con el pago aprobado la reserva queda CONFIRMADA y sus asientos ocupados
+                    await _context.Reservas.UpdateManyAsync(Builders<Reserva>.Filter.Eq(r => r._id, compra.reservaId) & Builders<Reserva>.Filter.Eq(r => r.estado, "PENDIENTE"), Builders<Reserva>.Update.Set(r => r.estado, "CONFIRMADA").Set(r => r.fechaExpiracion, null));
+                    await _context.Asignaciones.UpdateManyAsync(Builders<Asignacion>.Filter.Eq(a => a.reservaId, compra.reservaId) & Builders<Asignacion>.Filter.Eq(a => a.estado, "PENDIENTE"), Builders<Asignacion>.Update.Set(a => a.estado, "CONFIRMADA"));
+                    TempData["Mensaje"] = "Pago aprobado. La compra quedó pagada y la reserva confirmada.";
+                }
+                else
+                {
+                    TempData["Mensaje"] = "Pago rechazado. Puede intentar de nuevo.";
+                }
             }
-            else
+            catch (MongoException)
             {
-                TempData["Mensaje"] = "Pago rechazado. Puede intentar de nuevo.";
+                TempData["Error"] = "No se pudo guardar el cambio. Intente de nuevo.";
+                return RedirectToAction(nameof(Details), new { id });
             }
             return RedirectToAction(nameof(Details), new { id });
         }
 
         // GET: Compra/EmitirComprobante/5
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> EmitirComprobante(string id)
         {
             var compra = await _context.Compras
@@ -323,6 +361,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Compra/EmitirComprobante/5  (RF-031)
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EmitirComprobante(string id, [Bind("tipo")] ComprobanteCompra comprobante)
@@ -354,15 +393,25 @@ namespace MoldeMVC_Core.Controllers
                 return View(comprobante);
             }
 
-            comprobante.idSql = await _context.SiguienteIdSqlAsync(_context.Compras, "comprobantes");
-            comprobante.numero = Compra.SiguienteNumero(await _context.Compras.Find(Builders<Compra>.Filter.Empty).ToListAsync(), comprobante.tipo);
-            comprobante.fechaEmision = AerolineaMongoContext.Ahora();
-            comprobante.estado = "EMITIDO";
-            await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Push(c => c.comprobantes, comprobante));
+            try
+            {
+                comprobante.idSql = await _context.SiguienteIdSqlAsync(_context.Compras, "comprobantes");
+                comprobante.numero = Compra.SiguienteNumero(await _context.Compras.Find(Builders<Compra>.Filter.Empty).ToListAsync(), comprobante.tipo);
+                comprobante.fechaEmision = AerolineaMongoContext.Ahora();
+                comprobante.estado = "EMITIDO";
+                await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id), Builders<Compra>.Update.Push(c => c.comprobantes, comprobante));
+            }
+            catch (MongoException)
+            {
+                ModelState.AddModelError("", "No se pudo emitir el comprobante. Intente de nuevo.");
+                await CargarListasComprobanteAsync(compra, comprobante);
+                return View(comprobante);
+            }
             return RedirectToAction(nameof(Comprobante), new { id, numero = comprobante.numero });
         }
 
         // GET: Compra/Comprobante/5?numero=CNF-000001  (pantalla 16: visualizar e imprimir)
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Ver)]
         public async Task<IActionResult> Comprobante(string id, string numero)
         {
             var compra = await _context.Compras
@@ -381,6 +430,7 @@ namespace MoldeMVC_Core.Controllers
         }
 
         // POST: Compra/AnularComprobante/5?numero=...
+        [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AnularComprobante(string id, string numero)
@@ -389,8 +439,16 @@ namespace MoldeMVC_Core.Controllers
             {
                 return NotFound();
             }
-            await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id) & Builders<Compra>.Filter.ElemMatch(c => c.comprobantes, c => c.numero == numero), Builders<Compra>.Update.Set("comprobantes.$.estado", "ANULADO"));
-            TempData["Mensaje"] = "Comprobante " + numero + " anulado.";
+            try
+            {
+                await _context.Compras.UpdateManyAsync(Builders<Compra>.Filter.Eq(c => c._id, id) & Builders<Compra>.Filter.ElemMatch(c => c.comprobantes, c => c.numero == numero), Builders<Compra>.Update.Set("comprobantes.$.estado", "ANULADO"));
+                TempData["Mensaje"] = "Comprobante " + numero + " anulado.";
+            }
+            catch (MongoException)
+            {
+                TempData["Error"] = "No se pudo guardar el cambio. Intente de nuevo.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
             return RedirectToAction(nameof(Details), new { id });
         }
 

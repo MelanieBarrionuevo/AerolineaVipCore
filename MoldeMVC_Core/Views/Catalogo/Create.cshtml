@@ -1,0 +1,20 @@
+﻿@model Catalogo
+
+@{
+    ViewData["Title"] = "Nuevo valor de catálogo";
+}
+
+<h1>Nuevo valor de catálogo</h1>
+<hr />
+
+<form asp-action="Create" method="post">
+    <partial name="_Formulario" model="Model" />
+    <div class="mt-3">
+        <button type="submit" class="btn btn-primary">Guardar</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+</form>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+}

@@ -1,0 +1,12 @@
+﻿@model Aeropuerto
+
+<dl class="row">
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.codigoIATA)</dt>
+    <dd class="col-sm-9">@Model.codigoIATA</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.nombre)</dt>
+    <dd class="col-sm-9">@Model.nombre</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.localidad)</dt>
+    <dd class="col-sm-9">@Model.localidad</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.activo)</dt>
+    <dd class="col-sm-9">@Model.EstadoTexto</dd>
+</dl>

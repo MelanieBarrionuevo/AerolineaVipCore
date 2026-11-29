@@ -1,0 +1,41 @@
+﻿@model Pasajero
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="tipoDocumento.codigo" class="form-label"></label>
+        <select asp-for="tipoDocumento.codigo" asp-items="ViewBag.TiposDocumento" class="form-select"></select>
+        <span asp-validation-for="tipoDocumento.codigo" class="text-danger"></span>
+    </div>
+    <div class="col-md-8">
+        <label asp-for="numeroDocumento" class="form-label"></label>
+        <input asp-for="numeroDocumento" class="form-control" />
+        <span asp-validation-for="numeroDocumento" class="text-danger"></span>
+        <div class="form-text">Cédula: 10 dígitos. Pasaporte: 5 a 20 letras o números.</div>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="nombres" class="form-label"></label>
+        <input asp-for="nombres" class="form-control" />
+        <span asp-validation-for="nombres" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="apellidos" class="form-label"></label>
+        <input asp-for="apellidos" class="form-control" />
+        <span asp-validation-for="apellidos" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="fechaNacimiento" class="form-label"></label>
+        <input asp-for="fechaNacimiento" class="form-control" />
+        <span asp-validation-for="fechaNacimiento" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="correo" class="form-label"></label>
+        <input asp-for="correo" class="form-control" />
+        <span asp-validation-for="correo" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="telefono" class="form-label"></label>
+        <input asp-for="telefono" class="form-control" />
+        <span asp-validation-for="telefono" class="text-danger"></span>
+    </div>
+</div>

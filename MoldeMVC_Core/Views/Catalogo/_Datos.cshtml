@@ -1,0 +1,33 @@
+﻿@model Catalogo
+
+<dl class="row">
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.tipo)</dt>
+    <dd class="col-sm-9">@Model.tipo</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.codigo)</dt>
+    <dd class="col-sm-9">@Model.codigo</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.descripcion)</dt>
+    <dd class="col-sm-9">@Model.descripcion</dd>
+    @if (Model.ocupaInventario != null)
+    {
+        <dt class="col-sm-3">@Html.DisplayNameFor(m => m.ocupaInventario)</dt>
+        <dd class="col-sm-9">@(Model.ocupaInventario == true ? "Sí" : "No")</dd>
+        <dt class="col-sm-3">@Html.DisplayNameFor(m => m.estadoVisual)</dt>
+        <dd class="col-sm-9">@Model.estadoVisual</dd>
+    }
+    @if (Model.activo != null || Model.activa != null)
+    {
+        <dt class="col-sm-3">Activo</dt>
+        <dd class="col-sm-9">@((Model.activo ?? Model.activa) == true ? "Sí" : "No")</dd>
+    }
+    @if (Model.longitudNumero != null)
+    {
+        <dt class="col-sm-3">@Html.DisplayNameFor(m => m.longitudNumero)</dt>
+        <dd class="col-sm-9">@Model.longitudNumero</dd>
+        <dt class="col-sm-3">@Html.DisplayNameFor(m => m.longitudCodigoSeguridad)</dt>
+        <dd class="col-sm-9">@Model.longitudCodigoSeguridad</dd>
+        <dt class="col-sm-3">@Html.DisplayNameFor(m => m.prefijosReferencia)</dt>
+        <dd class="col-sm-9">@Model.prefijosReferencia</dd>
+        <dt class="col-sm-3">@Html.DisplayNameFor(m => m.rutaLogo)</dt>
+        <dd class="col-sm-9">@Model.rutaLogo</dd>
+    }
+</dl>

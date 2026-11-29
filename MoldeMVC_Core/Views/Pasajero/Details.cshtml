@@ -1,0 +1,40 @@
+﻿@model Pasajero
+
+@{
+    ViewData["Title"] = "Detalle del pasajero";
+}
+
+<h1>Detalle del pasajero</h1>
+
+<partial name="_Datos" model="Model" />
+
+<h5>Vuelos asignados</h5>
+<table class="table table-sm">
+    <thead>
+        <tr>
+            <th>Fecha</th>
+            <th>Ruta</th>
+            <th>Asiento</th>
+            <th>Importe</th>
+            <th>Estado</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var viaje in Model.Viajes) {
+        <tr>
+            <td>@viaje.FechaTexto</td>
+            <td>@viaje.Ruta</td>
+            <td>@viaje.Asiento</td>
+            <td>@viaje.ImporteTexto</td>
+            <td>@viaje.Estado</td>
+            <td><a asp-controller="Vuelo" asp-action="Details" asp-route-id="@viaje.VueloId">Ver vuelo</a></td>
+        </tr>
+}
+    </tbody>
+</table>
+
+<div>
+    <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Editar</a>
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
+</div>

@@ -1,0 +1,14 @@
+﻿@model Catalogo
+
+@{
+    ViewData["Title"] = "Detalle del catálogo";
+}
+
+<h1>Detalle del catálogo</h1>
+<hr />
+<partial name="_Datos" model="Model" />
+
+<div>
+    <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Editar</a>
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
+</div>

@@ -1,0 +1,31 @@
+﻿@model Itinerario
+
+@{
+    ViewData["Title"] = "Detalle del itinerario";
+}
+
+<h1>Detalle del itinerario</h1>
+<hr />
+<partial name="_Datos" model="Model" />
+
+<h5>Tramos</h5>
+<table class="table table-sm">
+    <thead>
+        <tr><th>Orden</th><th>Vuelo</th><th></th></tr>
+    </thead>
+    <tbody>
+    @foreach (var t in Model.tramos)
+    {
+        <tr>
+            <td>@t.orden</td>
+            <td>@t.VueloTexto</td>
+            <td><a asp-controller="Vuelo" asp-action="Details" asp-route-id="@t.vueloId">Ver vuelo</a></td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<div>
+    <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Editar</a>
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
+</div>

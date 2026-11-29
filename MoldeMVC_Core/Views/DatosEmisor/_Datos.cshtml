@@ -1,0 +1,16 @@
+﻿@model DatosEmisor
+
+<dl class="row">
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.nombreComercial)</dt>
+    <dd class="col-sm-9">@Model.nombreComercial</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.identificacion)</dt>
+    <dd class="col-sm-9">@Model.identificacion</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.direccion)</dt>
+    <dd class="col-sm-9">@Model.direccion</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.telefono)</dt>
+    <dd class="col-sm-9">@Model.TelefonoTexto</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.correo)</dt>
+    <dd class="col-sm-9">@Model.CorreoTexto</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.leyendaComprobante)</dt>
+    <dd class="col-sm-9">@Model.leyendaComprobante</dd>
+</dl>

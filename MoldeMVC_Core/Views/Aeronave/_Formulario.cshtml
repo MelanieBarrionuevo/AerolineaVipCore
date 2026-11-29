@@ -1,0 +1,59 @@
+﻿@model Aeronave
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    <div class="col-md-3">
+        <label asp-for="matricula" class="form-label"></label>
+        <input asp-for="matricula" class="form-control text-uppercase" placeholder="AV-04" />
+        <span asp-validation-for="matricula" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="modelo.fabricante" class="form-label"></label>
+        <input asp-for="modelo.fabricante" class="form-control" />
+        <span asp-validation-for="modelo.fabricante" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="modelo.nombre" class="form-label"></label>
+        <input asp-for="modelo.nombre" class="form-control" />
+        <span asp-validation-for="modelo.nombre" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="estado" class="form-label"></label>
+        <select asp-for="estado" asp-items="ViewBag.Estados" class="form-select"></select>
+        <span asp-validation-for="estado" class="text-danger"></span>
+    </div>
+</div>
+
+<h5 class="mt-4">Plano de asientos (RT-01: máximo 7)</h5>
+<p class="text-muted small">La capacidad se calcula con la cantidad de asientos: @Model.asientos.Count.</p>
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+    <thead>
+        <tr><th>N.º</th><th>Código</th><th>Fila</th><th>Lado</th><th>Ubicación</th></tr>
+    </thead>
+    <tbody>
+    @for (var i = 0; i < Model.asientos.Count; i++)
+    {
+        <tr>
+            <td>
+                <input type="hidden" asp-for="asientos[i].numeroAsiento" />
+                @Model.asientos[i].numeroAsiento
+            </td>
+            <td style="width: 90px"><input asp-for="asientos[i].codigo" class="form-control form-control-sm" /></td>
+            <td style="width: 80px"><input asp-for="asientos[i].fila" class="form-control form-control-sm" /></td>
+            <td style="width: 140px">
+                <select asp-for="asientos[i].lado" class="form-select form-select-sm">
+                    <option value="D">Derecho</option>
+                    <option value="I">Izquierdo</option>
+                </select>
+            </td>
+            <td><input asp-for="asientos[i].ubicacion" class="form-control form-control-sm" /></td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>
+@if (!string.IsNullOrEmpty(Model._id))
+{
+    <p class="text-muted small">Al guardar se actualizan también los datos de la aeronave copiados en sus vuelos.</p>
+}

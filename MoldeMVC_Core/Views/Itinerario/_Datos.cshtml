@@ -1,0 +1,12 @@
+﻿@model Itinerario
+
+<dl class="row">
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.referencia)</dt>
+    <dd class="col-sm-9">@Model.referencia</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.nombre)</dt>
+    <dd class="col-sm-9">@Model.nombre</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.estado)</dt>
+    <dd class="col-sm-9"><span class="badge @Catalogo.ClaseEstado(Model.estado)">@Model.estado</span></dd>
+    <dt class="col-sm-3">Tramos</dt>
+    <dd class="col-sm-9">@Model.TramosTexto</dd>
+</dl>

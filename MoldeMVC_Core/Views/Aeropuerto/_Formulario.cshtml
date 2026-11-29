@@ -1,0 +1,30 @@
+﻿@model Aeropuerto
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    <div class="col-md-3">
+        <label asp-for="codigoIATA" class="form-label"></label>
+        <input asp-for="codigoIATA" class="form-control text-uppercase" maxlength="3" />
+        <span asp-validation-for="codigoIATA" class="text-danger"></span>
+    </div>
+    <div class="col-md-9">
+        <label asp-for="nombre" class="form-label"></label>
+        <input asp-for="nombre" class="form-control" />
+        <span asp-validation-for="nombre" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="localidad" class="form-label"></label>
+        <input asp-for="localidad" class="form-control" />
+        <span asp-validation-for="localidad" class="text-danger"></span>
+    </div>
+    <div class="col-md-6 d-flex align-items-end">
+        <div class="form-check">
+            <input asp-for="activo" class="form-check-input" />
+            <label asp-for="activo" class="form-check-label"></label>
+        </div>
+    </div>
+</div>
+@if (!string.IsNullOrEmpty(Model._id))
+{
+    <p class="text-muted small mt-3">Al guardar se actualizan también los datos del aeropuerto copiados en sus rutas y vuelos.</p>
+}

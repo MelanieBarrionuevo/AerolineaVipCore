@@ -1,0 +1,32 @@
+﻿@model Vuelo
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    <div class="col-md-8">
+        <label asp-for="frecuencia.idSql" class="form-label"></label>
+        <select asp-for="frecuencia.idSql" asp-items="ViewBag.Frecuencias" class="form-select">
+            <option value="0">-- Seleccione --</option>
+        </select>
+        <span asp-validation-for="frecuencia.idSql" class="text-danger"></span>
+        <div class="form-text">Solo se programan vuelos en las frecuencias autorizadas de la ruta (RT-02).</div>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="fechaOperacion" class="form-label"></label>
+        <input asp-for="fechaOperacion" class="form-control" />
+        <span asp-validation-for="fechaOperacion" class="text-danger"></span>
+        <div class="form-text">Debe caer en el día de la frecuencia.</div>
+    </div>
+    <div class="col-md-8">
+        <label asp-for="aeronave!.aeronaveId" class="form-label">Aeronave</label>
+        <select asp-for="aeronave!.aeronaveId" asp-items="ViewBag.Aeronaves" class="form-select">
+            <option value="">-- Sin aeronave asignada --</option>
+        </select>
+        <span asp-validation-for="aeronave!.aeronaveId" class="text-danger"></span>
+        <div class="form-text">Solo aeronaves disponibles y sin otro vuelo a esa hora (RT-03).</div>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="estado" class="form-label"></label>
+        <select asp-for="estado" asp-items="ViewBag.Estados" class="form-select"></select>
+        <span asp-validation-for="estado" class="text-danger"></span>
+    </div>
+</div>

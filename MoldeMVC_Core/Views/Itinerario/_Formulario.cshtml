@@ -1,0 +1,94 @@
+﻿@model Itinerario
+
+@{
+    var vuelos = (SelectList)ViewData["Vuelos"]!;
+}
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    <div class="col-md-3">
+        <label asp-for="referencia" class="form-label"></label>
+        <input asp-for="referencia" class="form-control text-uppercase" placeholder="IT-20261215" />
+        <span asp-validation-for="referencia" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="nombre" class="form-label"></label>
+        <input asp-for="nombre" class="form-control" placeholder="Quito – Guayaquil – Quito · 15/12/2026" />
+        <span asp-validation-for="nombre" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="estado" class="form-label"></label>
+        <select asp-for="estado" asp-items="ViewBag.Estados" class="form-select"></select>
+        <span asp-validation-for="estado" class="text-danger"></span>
+    </div>
+</div>
+
+<h5 class="mt-4">Tramos</h5>
+<div class="table-responsive">
+<table class="table table-sm align-middle" id="tablaTramos">
+    <thead>
+        <tr><th style="width: 90px">Orden</th><th>Vuelo</th><th></th></tr>
+    </thead>
+    <tbody>
+    @foreach (var t in Model.tramos)
+    {
+        var k = Guid.NewGuid().ToString("N");
+        <tr>
+            <td>
+                <input type="hidden" name="tramos.Index" value="@k" />
+                <input type="hidden" name="tramos[@k].idSql" value="@t.idSql" />
+                <input type="number" name="tramos[@k].orden" value="@t.orden" min="1" max="20" class="form-control form-control-sm" required />
+            </td>
+            <td>
+                <select name="tramos[@k].vueloId" class="form-select form-select-sm" required>
+                    <option value="">-- Seleccione --</option>
+                    @foreach (var v in vuelos)
+                    {
+                        <option value="@v.Value" selected="@(v.Value == t.vueloId)">@v.Text</option>
+                    }
+                </select>
+            </td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger quitar-fila">Quitar</button></td>
+        </tr>
+    }
+    </tbody>
+</table>
+</div>
+<button type="button" class="btn btn-sm btn-outline-primary" id="agregarTramo">Agregar tramo</button>
+
+<template id="filaTramo">
+    <tr>
+        <td>
+            <input type="hidden" name="tramos.Index" value="__k__" />
+            <input type="hidden" name="tramos[__k__].idSql" value="0" />
+            <input type="number" name="tramos[__k__].orden" min="1" max="20" class="form-control form-control-sm" required />
+        </td>
+        <td>
+            <select name="tramos[__k__].vueloId" class="form-select form-select-sm" required>
+                <option value="">-- Seleccione --</option>
+                @foreach (var v in vuelos)
+                {
+                    <option value="@v.Value">@v.Text</option>
+                }
+            </select>
+        </td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger quitar-fila">Quitar</button></td>
+    </tr>
+</template>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        var tabla = document.querySelector("#tablaTramos tbody");
+        document.getElementById("agregarTramo").addEventListener("click", function () {
+            var k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            tabla.insertAdjacentHTML("beforeend", document.getElementById("filaTramo").innerHTML.replaceAll("__k__", k));
+            var ordenes = tabla.querySelectorAll('input[name$=".orden"]');
+            ordenes[ordenes.length - 1].value = ordenes.length;
+        });
+        tabla.addEventListener("click", function (e) {
+            if (e.target.classList.contains("quitar-fila")) {
+                e.target.closest("tr").remove();
+            }
+        });
+    });
+</script>

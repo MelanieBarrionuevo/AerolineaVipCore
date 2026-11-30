@@ -10,7 +10,7 @@ namespace MoldeMVC_Core.Models
     // ======================================================================
     public partial class DatosEmisor
     {
-        // Pantalla 16: leyenda que se usa si el emisor no tiene una propia
+        // Leyenda que se usa si el emisor no tiene una propia
         public const string LeyendaPredeterminada =
             "Comprobante académico de una operación simulada. No constituye factura tributaria ni documento autorizado.";
 

@@ -224,7 +224,7 @@ namespace MoldeMVC_Core.Controllers
             }
             catch (MongoException)
             {
-                // RT-08: mensaje sin detalles tecnicos
+                // Mensaje sin detalles tecnicos
                 ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
                 return View("Delete", vuelo);
             }
@@ -316,7 +316,7 @@ namespace MoldeMVC_Core.Controllers
                 aeronave = aeronave?.Resumen()
             };
 
-            // 4. RT-02: la fecha debe caer en el dia de la frecuencia (logica en Vuelo_Calculos)
+            // 4. La fecha debe caer en el dia de la frecuencia (logica en Vuelo_Calculos)
             var errorDia = documento.ValidarDiaFrecuencia();
             if (errorDia != null)
             {
@@ -344,7 +344,7 @@ namespace MoldeMVC_Core.Controllers
                 ModelState.AddModelError("fechaOperacion", "Ya existe un vuelo de esta frecuencia en esa fecha.");
             }
 
-            // 8. Aeronave: disponible (RF-020) y sin horarios cruzados ese dia (RT-03)
+            // 8. Aeronave: disponible y sin horarios cruzados ese dia
             if (aeronave != null)
             {
                 bool cambiaAeronave = original?.aeronave?.aeronaveId != aeronave._id;

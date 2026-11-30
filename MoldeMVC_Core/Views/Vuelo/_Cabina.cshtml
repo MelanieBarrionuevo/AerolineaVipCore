@@ -1,6 +1,6 @@
 ﻿@model List<AsientoVuelo>
 @{
-    // Distribucion del Embraer Phenom 300E (wireframes, seccion 6): proa a la izquierda,
+    // Distribucion del Embraer Phenom 300E: proa a la izquierda,
     // lado derecho (D) arriba, lado izquierdo (I) abajo, puerta en la fila 1 del lado I.
     var porCodigo = Model.GroupBy(a => a.Codigo).ToDictionary(g => g.Key, g => g.First());
     var columnas = new Dictionary<int, string> { [1] = "pos-c2", [2] = "pos-c3", [3] = "pos-c5", [4] = "pos-c6" };

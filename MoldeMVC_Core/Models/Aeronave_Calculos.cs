@@ -16,7 +16,7 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string Texto => matricula + " · " + ModeloTexto;
 
-        // Vuelos asignados (para el detalle, pantalla 19)
+        // Vuelos asignados (para el detalle)
         [BsonIgnore]
         public List<Vuelo> Vuelos { get; set; } = new();
 

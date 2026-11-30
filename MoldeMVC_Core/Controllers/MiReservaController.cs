@@ -10,7 +10,7 @@ using MoldeMVC_Core.Utilitarios.Services;
 
 namespace MoldeMVC_Core.Controllers
 {
-    // Recorrido del cliente (pantallas 8 a 14): 1 Asientos · 2 Pasajeros · 3 Reserva · 4 Pago,
+    // Recorrido del cliente: 1 Asientos · 2 Pasajeros · 3 Reserva · 4 Pago,
     // confirmacion, «Mis reservas» y cancelacion. Requiere sesion; cada cliente ve SOLO sus reservas
     // (se filtra siempre por el usuario autenticado, nunca por un dato de la URL).
     [Authorize]
@@ -32,7 +32,7 @@ namespace MoldeMVC_Core.Controllers
 
         private string UsuarioId => _userManager.GetUserId(User)!;
 
-        // ======================= PANTALLA 13: MIS RESERVAS =======================
+        // ======================= MIS RESERVAS =======================
 
         // GET: MiReserva?desde=...&hasta=...&estado=PENDIENTE&pagina=1
         public async Task<IActionResult> Index(DateTime? desde, DateTime? hasta, string? estado, int pagina = 1)
@@ -82,7 +82,7 @@ namespace MoldeMVC_Core.Controllers
             return View(reservas.Skip((pagina - 1) * porPagina).Take(porPagina).ToList());
         }
 
-        // ======================= PANTALLA 8: SELECCION DE ASIENTOS (paso 1) =======================
+        // ======================= SELECCION DE ASIENTOS (paso 1) =======================
 
         // GET: MiReserva/SeleccionAsiento?vuelos=ID1&vuelos=ID2&pasajeros=2
         public async Task<IActionResult> SeleccionAsiento(List<string> vuelos, int pasajeros = 1)
@@ -103,7 +103,9 @@ namespace MoldeMVC_Core.Controllers
                 }
 
                 var lista = await _viaje.CargarVuelosAsync(vuelos);
-                if (lista.Count != vuelos.Count || lista.Any(v => !v.Comercializable || v.fechaOperacion.Date < DateTime.Today))
+                // La venta de un vuelo se cierra unas horas antes de su salida
+                var cierreVenta = AerolineaMongoContext.Ahora().AddHours(Reserva.HorasCierreVenta);
+                if (lista.Count != vuelos.Count || lista.Any(v => !v.Comercializable || v.Salida < cierreVenta))
                 {
                     TempData["Error"] = "Ese vuelo ya no está disponible para la venta.";
                     return RedirectToAction("Index", "Busqueda");
@@ -151,7 +153,7 @@ namespace MoldeMVC_Core.Controllers
                     }
                 }
 
-                // Validacion del servidor: asientos existentes, libres y sin repetir (RNP-04)
+                // Validacion del servidor: asientos existentes, libres y sin repetir
                 var errores = _viaje.ValidarSeleccion(lista, seleccion, pasajeros);
                 if (errores.Count > 0)
                 {
@@ -178,7 +180,7 @@ namespace MoldeMVC_Core.Controllers
             }
         }
 
-        // ======================= PANTALLA 9: DATOS DE LOS PASAJEROS (paso 2) =======================
+        // ======================= DATOS DE LOS PASAJEROS (paso 2) =======================
 
         // GET: MiReserva/Pasajeros
         public async Task<IActionResult> Pasajeros()
@@ -264,7 +266,7 @@ namespace MoldeMVC_Core.Controllers
             return RedirectToAction(nameof(Confirmar));
         }
 
-        // ======================= PANTALLA 10: CONFIRMAR LA RESERVA (paso 3) =======================
+        // ======================= CONFIRMAR LA RESERVA (paso 3) =======================
 
         // GET: MiReserva/Confirmar
         public async Task<IActionResult> Confirmar()
@@ -305,7 +307,7 @@ namespace MoldeMVC_Core.Controllers
             var (reserva, errores) = await _viaje.RegistrarReservaAsync(UsuarioId, seleccion, pasajeros);
             if (reserva == null)
             {
-                // Pantalla 10, punto 17: si la revalidacion falla se vuelve al plano indicando el problema
+                // Si la revalidacion falla se vuelve al plano indicando el problema
                 TempData["Error"] = string.Join(" ", errores);
                 return errores.Any(e => e.Contains("asiento", StringComparison.OrdinalIgnoreCase) && !e.Contains("ya tiene un asiento"))
                     ? RedirectToAction(nameof(SeleccionAsiento))
@@ -319,7 +321,7 @@ namespace MoldeMVC_Core.Controllers
                 : RedirectToAction(nameof(Confirmacion), new { id = reserva._id });
         }
 
-        // ======================= PANTALLA 11: PAGO SIMULADO (paso 4) =======================
+        // ======================= PAGO SIMULADO (paso 4) =======================
 
         // GET: MiReserva/Pagar/5
         public async Task<IActionResult> Pagar(string id)
@@ -417,7 +419,7 @@ namespace MoldeMVC_Core.Controllers
             }
         }
 
-        // ======================= PANTALLA 12: CONFIRMACION =======================
+        // ======================= CONFIRMACION =======================
 
         // GET: MiReserva/Confirmacion/5
         public async Task<IActionResult> Confirmacion(string id)
@@ -431,7 +433,7 @@ namespace MoldeMVC_Core.Controllers
             return View(reserva);
         }
 
-        // ======================= PANTALLA 14: GESTION Y CANCELACION =======================
+        // ======================= GESTION Y CANCELACION =======================
 
         // GET: MiReserva/Gestionar/5
         public async Task<IActionResult> Gestionar(string id)
@@ -441,14 +443,14 @@ namespace MoldeMVC_Core.Controllers
             {
                 return NotFound();
             }
-            ViewData["MotivoNoCancelar"] = reserva.MotivoNoCancelar(VuelosDe(reserva), DateTime.Today);
+            ViewData["MotivoNoCancelar"] = reserva.MotivoNoCancelar(VuelosDe(reserva), AerolineaMongoContext.Ahora());
             return View(reserva);
         }
 
         // POST: MiReserva/Cancelar/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Cancelar(string id)
+        public async Task<IActionResult> Cancelar(string id, string? motivoCancelacion)
         {
             try
             {
@@ -457,19 +459,25 @@ namespace MoldeMVC_Core.Controllers
                 {
                     return NotFound();
                 }
-                var motivo = reserva.MotivoNoCancelar(VuelosDe(reserva), DateTime.Today);
+                var motivo = reserva.MotivoNoCancelar(VuelosDe(reserva), AerolineaMongoContext.Ahora());
+                var texto = motivoCancelacion?.Trim() ?? "";
                 if (motivo != null)
                 {
                     TempData["Error"] = "No se puede cancelar: " + motivo;
                 }
-                else if (!await _viaje.CancelarAsync(reserva))
+                // En una reserva pagada el motivo es obligatorio (10 a 300 caracteres)
+                else if (reserva.estado == "CONFIRMADA" && (texto.Length < 10 || texto.Length > 300))
+                {
+                    TempData["Error"] = "Escriba el motivo de la cancelación (10 a 300 caracteres).";
+                }
+                else if (!await _viaje.CancelarAsync(reserva, texto))
                 {
                     TempData["Error"] = "El estado de la reserva cambió. Revise el detalle actualizado.";
                 }
                 else
                 {
                     TempData["Mensaje"] = "Reserva " + reserva.codigoReserva + " cancelada." +
-                        (reserva.CompraDatos?.estado == "PAGADA" ? " Las condiciones de reembolso están pendientes de aprobación (DP-08)." : "");
+                        (reserva.CompraDatos?.estado == "PAGADA" ? " Se registró el reverso simulado del pago y la nota de crédito académica." : "");
                 }
             }
             catch (MongoException ex)

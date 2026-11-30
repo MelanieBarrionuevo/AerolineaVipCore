@@ -77,13 +77,13 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
 // Servicio que valida los permisos (claims "Permission") de cada rol
 builder.Services.AddScoped<ServicioPermisos>();
 
-// Servicio del formulario de busqueda de vuelos (pagina de inicio y pantalla 5)
+// Servicio del formulario de busqueda de vuelos (pagina de inicio y busqueda)
 builder.Services.AddScoped<ServicioBusqueda>();
 
 // Servicio del recorrido del cliente: seleccion en la sesion, reserva, pago y cancelacion
 builder.Services.AddScoped<ServicioViaje>();
 
-// PDF del comprobante academico (pantalla 16), escrito sin paquetes externos
+// PDF del comprobante academico, escrito sin paquetes externos
 builder.Services.AddScoped<ServicioComprobantePdf>();
 
 

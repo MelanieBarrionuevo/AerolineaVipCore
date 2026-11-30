@@ -182,7 +182,7 @@ namespace MoldeMVC_Core.Controllers
             }
             catch (MongoException)
             {
-                // RT-08: mensaje sin detalles tecnicos
+                // Mensaje sin detalles tecnicos
                 ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
                 return View("Delete", aeropuerto);
             }

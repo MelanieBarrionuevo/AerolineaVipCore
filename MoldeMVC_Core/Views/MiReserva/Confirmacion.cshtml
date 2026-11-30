@@ -6,7 +6,7 @@
     var confirmacion = compra?.comprobantes.FirstOrDefault(c => c.tipo == "CONFIRMACION" && c.estado == "EMITIDO");
 }
 
-@* Pantalla 12 de los wireframes: confirmacion de compra o reserva (solo datos guardados) *@
+@* Confirmacion de compra o reserva (solo datos guardados) *@
 <h1>Reserva @Model.codigoReserva</h1>
 
 @if (compra?.estado == "PAGADA")

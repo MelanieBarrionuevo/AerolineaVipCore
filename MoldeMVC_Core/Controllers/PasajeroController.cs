@@ -22,7 +22,7 @@ namespace MoldeMVC_Core.Controllers
 
         // ======================= LISTAR Y DETALLE =======================
 
-        // GET: Pasajero?buscar=...  (pantalla 20)
+        // GET: Pasajero?buscar=...
         [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index(string? buscar)
         {
@@ -213,7 +213,7 @@ namespace MoldeMVC_Core.Controllers
             }
             catch (MongoException)
             {
-                // RT-08: mensaje sin detalles tecnicos
+                // Mensaje sin detalles tecnicos
                 ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
                 return View("Delete", pasajero);
             }

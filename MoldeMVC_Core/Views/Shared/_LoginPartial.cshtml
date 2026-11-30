@@ -7,7 +7,7 @@
 @if (SignInManager.IsSignedIn(User))
 {
     //******************** Guardar el usuario en la sesion (guia de Sesiones) ********************
-    // Obtener los datos del usuario logueado (async, RT-09)
+    // Obtener los datos del usuario logueado (async)
     var objUser = await UserManager.GetUserAsync(User);
     var nombre = objUser?.UserName ?? User.Identity?.Name;
 

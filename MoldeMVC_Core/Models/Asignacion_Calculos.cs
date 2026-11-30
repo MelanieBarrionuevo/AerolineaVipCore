@@ -45,7 +45,7 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string CheckInTexto => checkIn == null ? "Sin check-in" : checkIn.estado + " · " + checkIn.fechaRegistro.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
-        // RF-013 / RF-015 / RF-017: asiento existente y libre, vuelo con cupo, pasajero sin repetir.
+        // Asiento existente y libre, vuelo con cupo, pasajero sin repetir.
         // ocupados = asignaciones que ocupan asiento en el vuelo (sin contar esta misma).
         public List<string> ValidarAsiento(Vuelo vuelo, Aeronave? aeronave, List<Asignacion> ocupados)
         {
@@ -62,7 +62,7 @@ namespace MoldeMVC_Core.Models
             }
             if (ocupados.Count >= vuelo.aeronave.capacidadAsientos)
             {
-                errores.Add("El vuelo está lleno (" + ocupados.Count + " de " + vuelo.aeronave.capacidadAsientos + " asientos). RF-015.");
+                errores.Add("El vuelo está lleno (" + ocupados.Count + " de " + vuelo.aeronave.capacidadAsientos + " asientos).");
             }
             if (ocupados.Any(a => a.numeroAsiento == numeroAsiento))
             {
@@ -70,17 +70,17 @@ namespace MoldeMVC_Core.Models
             }
             if (ocupados.Any(a => a.pasajeroId == pasajeroId))
             {
-                errores.Add("Ese pasajero ya tiene un asiento en ese vuelo (RF-017).");
+                errores.Add("Ese pasajero ya tiene un asiento en ese vuelo.");
             }
             return errores;
         }
 
-        // DP-12 (decision del grupo): el check-in abre 48 horas antes de la salida y cierra 1 hora antes
-        public const int HorasAperturaCheckIn = 48;
+        // El check-in abre 24 horas antes de la salida y cierra 1 hora antes
+        public const int HorasAperturaCheckIn = 24;
         public const int HorasCierreCheckIn = 1;
 
-        // RF-035 / RT-05: el check-in solo es para asientos confirmados de reservas pagadas,
-        // dentro de la ventana de DP-12 y uno vigente por pasajero y vuelo
+        // El check-in solo es para asientos confirmados de reservas pagadas,
+        // dentro de la ventana permitida y uno vigente por pasajero y vuelo
         public string? MotivoNoCheckIn(Reserva? reserva, Vuelo? vuelo, DateTime? ahora = null)
         {
             var momento = ahora ?? DateTime.Now;
@@ -107,7 +107,7 @@ namespace MoldeMVC_Core.Models
             return null;
         }
 
-        // Texto corto de la columna "Elegibilidad" (pantalla 15)
+        // Texto corto de la columna "Elegibilidad"
         public string ElegibilidadTexto(Reserva? reserva, Vuelo? vuelo, DateTime ahora)
         {
             if (TieneCheckIn) return "Check-in completado";

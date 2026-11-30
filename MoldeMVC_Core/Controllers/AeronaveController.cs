@@ -33,7 +33,7 @@ namespace MoldeMVC_Core.Controllers
             return View(aeronaves);
         }
 
-        // GET: Aeronave/Details/5  (pantalla 19: revisar asignaciones)
+        // GET: Aeronave/Details/5  (revisar asignaciones)
         [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
@@ -205,7 +205,7 @@ namespace MoldeMVC_Core.Controllers
             }
             catch (MongoException)
             {
-                // RT-08: mensaje sin detalles tecnicos
+                // Mensaje sin detalles tecnicos
                 ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
                 return View("Delete", aeronave);
             }

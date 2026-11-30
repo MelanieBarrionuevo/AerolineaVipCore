@@ -4,7 +4,7 @@
     var permisos = ViewData["Permisos"] as HashSet<string> ?? new HashSet<string>();
     Func<string, bool> ve = modulo => esSuper || permisos.Contains(modulo + "." + AccionesPermiso.Ver);
 
-    // Accesos de las pantallas 18 a 21 (titulo, pantalla y enlaces que el rol puede abrir)
+    // Accesos administrativos (titulo, pantalla y enlaces que el rol puede abrir)
     var accesos = new List<(string Titulo, int Pantalla, List<(string Texto, string Controlador, string Accion)> Enlaces)>
     {
         ("Administrar vuelos e itinerarios", 18, new[] {
@@ -22,7 +22,7 @@
     accesos = accesos.Where(a => a.Enlaces.Count > 0).ToList();
 }
 
-@* Pantalla 17: solo accesos a los modulos. El dashboard (indicadores y graficos) esta excluido de la primera entrega *@
+@* Solo accesos a los modulos. El dashboard (indicadores y graficos) esta excluido de la primera entrega *@
 <h1>Administración</h1>
 
 @if (accesos.Count == 0)

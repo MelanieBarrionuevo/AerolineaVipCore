@@ -9,7 +9,7 @@ using MoldeMVC_Core.Utilitarios.Services;
 
 namespace MoldeMVC_Core.Controllers
 {
-    // Pantalla 15: check-in de los pasajeros de una reserva pagada.
+    // Check-in de los pasajeros de una reserva pagada.
     // Cliente titular (solo sus reservas) o empleado de counter (permiso Asignaciones.Actualizar).
     [Authorize]
     public class CheckInController : Controller

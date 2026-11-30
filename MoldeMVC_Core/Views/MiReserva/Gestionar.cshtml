@@ -7,7 +7,7 @@
     var confirmacion = compra?.comprobantes.FirstOrDefault(c => c.tipo == "CONFIRMACION" && c.estado == "EMITIDO");
 }
 
-@* Pantalla 14 de los wireframes: detalle de la reserva y cancelacion *@
+@* Detalle de la reserva y cancelacion *@
 <h1 class="d-flex flex-wrap align-items-center gap-2">
     Reserva @Model.codigoReserva
     <span class="badge fs-6 @Catalogo.ClaseEstado(Model.estado)">@Model.estado</span>
@@ -48,7 +48,7 @@
     }
     @if (Model.estado == "CONFIRMADA")
     {
-        @* Pantalla 15: el check-in de esta reserva (codigo y documento del primer pasajero) *@
+        @* El check-in de esta reserva (codigo y documento del primer pasajero) *@
         <a asp-controller="CheckIn" asp-action="Index" asp-route-codigoReserva="@Model.codigoReserva"
            asp-route-documento="@Model.Asignaciones.FirstOrDefault()?.Pasajero?.numeroDocumento" class="btn btn-outline-primary">Check-in</a>
     }
@@ -59,8 +59,9 @@
     <div class="card-body">
         <h2 id="tituloCancelar" class="h5">Cancelación</h2>
         <p class="small text-muted">
-            Condiciones de cancelación y reembolso (DP-08): la cancelación libera los asientos para otros clientes.
-            Una compra pendiente se anula; si la compra ya está pagada, el reembolso queda pendiente de aprobación.
+            Condiciones de cancelación y reembolso: la cancelación libera los asientos para otros clientes.
+            Una reserva pendiente se cancela sin costo. Una reserva pagada se cancela hasta @Reserva.HorasMinimasCancelacionPagada horas
+            antes de la salida, con motivo: se registra el reverso simulado del pago y una nota de crédito académica.
         </p>
         @if (motivo != null)
         {
@@ -85,6 +86,15 @@
                                 La cancelación liberará @(codigos.Count == 1 ? "el asiento" : "los asientos") @string.Join(", ", codigos).
                                 Esta acción no se puede deshacer.
                             </div>
+                            @if (Model.estado == "CONFIRMADA")
+                            {
+                                @* Una reserva pagada se cancela con motivo de 10 a 300 caracteres *@
+                                <label for="motivoCancelacion" class="form-label mt-3">Motivo de la cancelación</label>
+                                <textarea id="motivoCancelacion" name="motivoCancelacion" class="form-control" rows="3" maxlength="300"
+                                          data-val="true" data-val-required="Escriba el motivo de la cancelación."
+                                          data-val-length="El motivo tiene de 10 a 300 caracteres." data-val-length-min="10" data-val-length-max="300"></textarea>
+                                <span class="text-danger d-block" data-valmsg-for="motivoCancelacion" data-valmsg-replace="true"></span>
+                            }
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -96,3 +106,7 @@
         }
     </div>
 </section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

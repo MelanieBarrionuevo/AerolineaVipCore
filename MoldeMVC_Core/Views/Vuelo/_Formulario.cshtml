@@ -8,7 +8,7 @@
             <option value="0">-- Seleccione --</option>
         </select>
         <span asp-validation-for="frecuencia.idSql" class="text-danger"></span>
-        <div class="form-text">Solo se programan vuelos en las frecuencias autorizadas de la ruta (RT-02).</div>
+        <div class="form-text">Solo se programan vuelos en las frecuencias autorizadas de la ruta.</div>
     </div>
     <div class="col-md-4">
         <label asp-for="fechaOperacion" class="form-label"></label>
@@ -22,7 +22,7 @@
             <option value="">-- Sin aeronave asignada --</option>
         </select>
         <span asp-validation-for="aeronave!.aeronaveId" class="text-danger"></span>
-        <div class="form-text">Solo aeronaves disponibles y sin otro vuelo a esa hora (RT-03).</div>
+        <div class="form-text">Solo aeronaves disponibles y sin otro vuelo a esa hora.</div>
     </div>
     <div class="col-md-4">
         <label asp-for="estado" class="form-label"></label>

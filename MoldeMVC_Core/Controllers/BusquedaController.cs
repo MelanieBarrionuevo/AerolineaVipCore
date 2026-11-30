@@ -7,7 +7,7 @@ using MoldeMVC_Core.Utilitarios.Services;
 
 namespace MoldeMVC_Core.Controllers
 {
-    // Pantallas 5, 6 y 7 de los wireframes: busqueda de vuelos, resultados y disponibilidad.
+    // Busqueda de vuelos, resultados y disponibilidad.
     // Son PUBLICAS (sin [Authorize]): cualquiera puede consultar vuelos y asientos.
     public class BusquedaController : Controller
     {
@@ -23,7 +23,7 @@ namespace MoldeMVC_Core.Controllers
             _logger = logger;
         }
 
-        // ======================= PANTALLA 5: BUSCAR =======================
+        // ======================= BUSCAR =======================
 
         // GET: Busqueda?origen=UIO&destino=GYE&fecha=2026-12-15&pasajeros=2
         public async Task<IActionResult> Index(string? origen, string? destino, DateTime? fecha, int pasajeros = 1)
@@ -61,7 +61,7 @@ namespace MoldeMVC_Core.Controllers
             }
         }
 
-        // ======================= PANTALLA 6: RESULTADOS =======================
+        // ======================= RESULTADOS =======================
 
         // GET: Busqueda/Resultados?origen=UIO&destino=GYE&fecha=2026-12-15&pasajeros=2&horario=Todos
         public async Task<IActionResult> Resultados(string? origen, string? destino, DateTime? fecha, int pasajeros = 1, string horario = "Todos")
@@ -87,7 +87,7 @@ namespace MoldeMVC_Core.Controllers
 
                 if (errores.Count > 0)
                 {
-                    // Pantalla 6, punto 17: parametros invalidos -> vuelve a la busqueda con el mensaje
+                    // Parametros invalidos -> vuelve a la busqueda con el mensaje
                     TempData["Error"] = string.Join(" ", errores);
                     return RedirectToAction(nameof(Index), new { origen, destino, fecha = fecha?.ToString("yyyy-MM-dd"), pasajeros });
                 }
@@ -139,7 +139,7 @@ namespace MoldeMVC_Core.Controllers
             }
         }
 
-        // ======================= PANTALLA 7: DISPONIBILIDAD DE ASIENTOS =======================
+        // ======================= DISPONIBILIDAD DE ASIENTOS =======================
 
         // GET: Busqueda/Disponibilidad/5?pasajeros=2&origen=UIO&destino=GYE
         public async Task<IActionResult> Disponibilidad(string id, int pasajeros = 1, string? origen = null, string? destino = null)

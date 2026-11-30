@@ -51,7 +51,7 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
             _roleManager = roleManager;
         }
 
-        //******************** Seleccion de rol en el registro (entregable 9) ********************
+        //******************** Seleccion de rol en el registro ********************
         // Visitante: solo Pasajero (bloqueado). Superusuario: puede crear cuentas con cualquier rol.
         public SelectList Roles { get; set; }
         public bool EsSuperusuario => User.IsInRole(RolesSistema.Superusuario);

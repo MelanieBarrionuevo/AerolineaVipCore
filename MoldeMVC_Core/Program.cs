@@ -4,6 +4,8 @@ using MoldeMVC_Core.Data;
 using System.Globalization;
 using MoldeMVC_Core.Utilitarios.Roles;
 using MoldeMVC_Core.Utilitarios.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.MicrosoftAccount;
 
 
 //agregar nuevos *****************************************
@@ -81,6 +83,9 @@ builder.Services.AddScoped<ServicioBusqueda>();
 // Servicio del recorrido del cliente: seleccion en la sesion, reserva, pago y cancelacion
 builder.Services.AddScoped<ServicioViaje>();
 
+// PDF del comprobante academico (pantalla 16), escrito sin paquetes externos
+builder.Services.AddScoped<ServicioComprobantePdf>();
+
 
 //*******************************************************************************
 //builder.Services.AddControllersWithViews();
@@ -102,6 +107,67 @@ builder.Services.AddControllersWithViews(options =>
     mensajes.SetNonPropertyUnknownValueIsInvalidAccessor(() => "El valor no es válido.");
     mensajes.SetNonPropertyValueMustBeANumberAccessor(() => "El campo debe ser un número.");
 });
+
+/*
+    Se agrega el servicio de autenticación al proyecto.
+    Esto permite que la aplicación pueda iniciar sesión usando
+    proveedores externos, en este caso Microsoft.
+*/
+builder.Services.AddAuthentication()
+
+    /*
+        Se configura Microsoft como proveedor externo de autenticación.
+        Esto permitirá que el usuario pueda iniciar sesión con una cuenta Microsoft.
+    */
+    .AddMicrosoftAccount(opciones =>
+    {
+        /*
+            Se obtiene el ID de cliente desde el archivo appsettings.json.
+            Este valor corresponde al "Id. de aplicación cliente"
+            copiado desde Microsoft Entra ID.
+        */
+        opciones.ClientId = builder.Configuration["MicrosoftClientId"]!;
+
+        /*
+            Se obtiene el secreto del cliente desde el archivo appsettings.json.
+            Este valor corresponde al "Valor" del secreto creado en Azure.
+            No se debe colocar el Id. de secreto.
+        */
+        opciones.ClientSecret = builder.Configuration["MicrosoftSecretId"]!;
+    });
+
+//******************** Login federado con GitHub ********************
+/*
+    Segundo proveedor externo (OAuth 2.0): GitHub. El Client ID y el Client secret
+    de la OAuth App se guardan con user-secrets (GitHubClientId y GitHubClientSecret).
+    Sin claves, la aplicacion funciona igual y no muestra el boton de GitHub.
+    El permiso user:email permite leer el correo aunque el usuario lo tenga privado.
+*/
+var gitHubClientId = builder.Configuration["GitHubClientId"];
+var gitHubClientSecret = builder.Configuration["GitHubClientSecret"];
+if (!string.IsNullOrWhiteSpace(gitHubClientId) && !string.IsNullOrWhiteSpace(gitHubClientSecret))
+{
+    builder.Services.AddAuthentication()
+        .AddGitHub(opciones =>
+        {
+            opciones.ClientId = gitHubClientId;
+            opciones.ClientSecret = gitHubClientSecret;
+            opciones.Scope.Add("user:email");
+        });
+}
+
+/*
+    Se configuran opciones adicionales para la cookie de autenticación.
+    Identity usa cookies para mantener la sesión iniciada del usuario.
+*/
+builder.Services.PostConfigure<CookieAuthenticationOptions>(
+    IdentityConstants.ApplicationScheme,
+    opciones =>
+    {
+
+        opciones.LoginPath = "/Identity/Account/Login";
+        opciones.AccessDeniedPath = "/Identity/Account/AccessDenied";
+    });
 
 //******************** Sesiones (guia de Sesiones, Parte I) ********************
 // Memoria donde se guardan los datos de la sesion y acceso al HttpContext desde las vistas
@@ -159,6 +225,9 @@ else
 
 app.UseHttpsRedirection();
 app.UseRouting();
+
+app.UseAuthentication();
+
 
 app.UseAuthorization();
 

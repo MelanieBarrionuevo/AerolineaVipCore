@@ -1,6 +1,6 @@
 ﻿@model Itinerario
 @{
-    // Una tarjeta por vuelo directo o por itinerario con escala (pantalla 6)
+    // Una tarjeta por vuelo directo o por itinerario con escala
     var pasajeros = ViewData["Pasajeros"] as int? ?? 1;
     var motivo = Model.MotivoNoSeleccionable(pasajeros);
     var idDetalle = "detalle-" + string.Join("-", Model.Vuelos.Select(v => v._id));
@@ -59,7 +59,7 @@
             }
             @if (motivo == null)
             {
-                @* Pantalla 8: si no hay sesion, [Authorize] lleva al login y vuelve aqui (ReturnUrl) *@
+                @* Si no hay sesion, [Authorize] lleva al login y vuelve aqui (ReturnUrl) *@
                 <a class="btn btn-sm btn-primary"
                    href="@Url.Action("SeleccionAsiento", "MiReserva")?@string.Join("&", Model.Vuelos.Select(v => "vuelos=" + v._id))&pasajeros=@pasajeros">Seleccionar vuelo</a>
             }

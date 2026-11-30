@@ -35,7 +35,7 @@ namespace MoldeMVC_Core.Controllers
             return View(asignaciones);
         }
 
-        // GET: Asignacion/Details/5  (pantalla 15: check-in)
+        // GET: Asignacion/Details/5  (check-in)
         [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
@@ -52,7 +52,7 @@ namespace MoldeMVC_Core.Controllers
 
         // ======================= CREAR =======================
 
-        // GET: Asignacion/Create?reservaId=...&vueloId=...  (pantallas 8 y 9)
+        // GET: Asignacion/Create?reservaId=...&vueloId=...
         [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create(string? reservaId, string? vueloId)
         {
@@ -221,7 +221,7 @@ namespace MoldeMVC_Core.Controllers
             }
             catch (MongoException)
             {
-                // RT-08: mensaje sin detalles tecnicos
+                // Mensaje sin detalles tecnicos
                 ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
                 return View("Delete", asignacion);
             }
@@ -229,7 +229,7 @@ namespace MoldeMVC_Core.Controllers
 
         // ======================= CHECK-IN =======================
 
-        // POST: Asignacion/CheckIn/5  (RF-035)
+        // POST: Asignacion/CheckIn/5
         [AutorizarPermiso(ModulosSistema.Asignaciones, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -344,19 +344,19 @@ namespace MoldeMVC_Core.Controllers
                 .Where(a => a._id != original?._id)
                 .ToList();
 
-            // RF-013 / RF-015 / RF-017 (logica en Asignacion_Calculos)
+            // Asiento existente y libre, vuelo con cupo y pasajero sin repetir (logica en Asignacion_Calculos)
             foreach (var error in asignacion.ValidarAsiento(vuelo, aeronave, ocupados))
             {
                 ModelState.AddModelError("", error);
             }
 
-            // RF-022: el titular no tiene otra reserva activa con asientos en el mismo vuelo
+            // El titular no tiene otra reserva activa con asientos en el mismo vuelo
             var otrasReservas = ocupados.Where(a => a.reservaId != reserva._id).Select(a => a.reservaId).Distinct().ToList();
             if (otrasReservas.Count > 0 && await _context.Reservas.Find(Builders<Reserva>.Filter.In(r => r._id, otrasReservas) &
                     Builders<Reserva>.Filter.Eq(r => r.usuarioId, reserva.usuarioId) &
                     Builders<Reserva>.Filter.In(r => r.estado, new[] { "PENDIENTE", "CONFIRMADA" })).AnyAsync())
             {
-                ModelState.AddModelError("", "El titular ya tiene otra reserva activa en ese vuelo (RF-022).");
+                ModelState.AddModelError("", "El titular ya tiene otra reserva activa en ese vuelo.");
             }
             return reserva;
         }

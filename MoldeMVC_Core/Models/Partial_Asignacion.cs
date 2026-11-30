@@ -29,7 +29,7 @@ namespace MoldeMVC_Core.Models
         public string vueloId { get; set; } = default!;
 
         [Display(Name = "Asiento")]
-        [Range(1, 7, ErrorMessage = "El asiento va de 1 a 7 (RT-01).")]
+        [Range(1, 7, ErrorMessage = "El asiento va de 1 a 7.")]
         public int numeroAsiento { get; set; }
 
         [Display(Name = "Importe (USD)")]

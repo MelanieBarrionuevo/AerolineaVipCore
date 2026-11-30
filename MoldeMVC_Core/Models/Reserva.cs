@@ -12,7 +12,7 @@ namespace MoldeMVC_Core.Models
         public int idSql { get; set; } = default!;
         public string? codigoReserva { get; set; }
 
-        // Id del usuario en AspNetUsers (SQL Server), sin relacion fisica (RT-06)
+        // Id del usuario en AspNetUsers (SQL Server), sin relacion fisica
         public string usuarioId { get; set; } = default!;
         public DateTime fechaCreacion { get; set; } = default!;
         public DateTime? fechaExpiracion { get; set; }

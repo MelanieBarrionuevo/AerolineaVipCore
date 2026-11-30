@@ -12,7 +12,7 @@ namespace MoldeMVC_Core.Models
     [ModelMetadataType(typeof(PasajeroMetadata))]
     public partial class Pasajero : IValidatableObject
     {
-        // RF-024: reglas del documento y de la fecha de nacimiento
+        // Reglas del documento y de la fecha de nacimiento
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             var numero = (numeroDocumento ?? "").Trim();

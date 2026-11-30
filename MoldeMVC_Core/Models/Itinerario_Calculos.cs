@@ -20,7 +20,7 @@ namespace MoldeMVC_Core.Models
             tramos = tramos.OrderBy(t => t.orden).ToList();
         }
 
-        // ---------- Resultado de busqueda (pantallas 6 y 7) ----------
+        // ---------- Resultado de busqueda ----------
         // Vuelos de los tramos, en orden
         [BsonIgnore]
         public List<Vuelo> Vuelos => tramos.OrderBy(t => t.orden).Where(t => t.Vuelo != null).Select(t => t.Vuelo!).ToList();

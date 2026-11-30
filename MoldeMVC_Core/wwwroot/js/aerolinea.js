@@ -1,6 +1,6 @@
 ﻿// =====================================================================
 // Aerolinea VIP - scripts propios (site.js queda como viene en el molde)
-// Wireframes, nota 7: jQuery solo para mejorar la experiencia;
+// jQuery solo para mejorar la experiencia;
 // toda regla se vuelve a validar en el servidor.
 // =====================================================================
 $(function () {
@@ -60,7 +60,7 @@ $(function () {
         });
         $.validator.unobtrusive.adapters.addSingleVal("noantesde", "otro");
 
-        // ---------- Reportes (pantalla 21): el rango de fechas no supera N dias ----------
+        // ---------- Reportes: el rango de fechas no supera N dias ----------
         $.validator.addMethod("maximodias", function (valor, elemento, p) {
             var desde = $(p.otro).val();
             if (!valor || !desde) return true;
@@ -121,12 +121,12 @@ $(function () {
         this.form.submit();
     });
 
-    // ---------- Imprimir o guardar en PDF el comprobante (pantalla 16) ----------
+    // ---------- Imprimir o guardar en PDF el comprobante ----------
     $("[data-imprimir]").on("click", function () {
         window.print();
     });
 
-    // ---------- Pantalla 21: filtros segun la consulta elegida ----------
+    // ---------- Filtros segun la consulta elegida ----------
     // Ruta y aeronave solo aplican a la ocupacion; el estado muestra los del catalogo de esa consulta
     function filtrosDeConsulta() {
         var consulta = $("#consulta").val();
@@ -147,7 +147,7 @@ $(function () {
         filtrosDeConsulta();
     }
 
-    // ---------- Pantalla 16: estado de carga mientras se descarga el PDF ----------
+    // ---------- Estado de carga mientras se descarga el PDF ----------
     $("a[data-generando-pdf]").on("click", function () {
         var enlace = $(this), texto = enlace.text();
         enlace.addClass("disabled").attr("aria-disabled", "true").text("Generando PDF…");
@@ -165,7 +165,7 @@ $(function () {
         }
     });
 
-    // ---------- Estado de carga: «Creando cuenta…» con el boton deshabilitado (pantalla 3) ----------
+    // ---------- Estado de carga: «Creando cuenta…» con el boton deshabilitado ----------
     $("form").on("submit", function (e) {
         var form = $(this);
         // Solo si la validacion de jQuery dejo pasar el formulario
@@ -211,7 +211,7 @@ $(function () {
         form.find(".input-validation-error").removeClass("input-validation-error");
     });
 
-    // ---------- Pantalla 8: seleccion de asientos en el plano del avion ----------
+    // ---------- Seleccion de asientos en el plano del avion ----------
     // Clic en un asiento verde: lo asigna al pasajero activo en ese tramo (borde negro + ✓).
     // Un asiento por pasajero y por tramo, sin repetir; «Continuar» se habilita cuando todos tienen asiento.
     var selector = $(".selector-asientos");
@@ -285,7 +285,7 @@ $(function () {
         pintar();
     }
 
-    // ---------- Pantalla 11: pago simulado ----------
+    // ---------- Pago simulado ----------
     // Solo digitos en el numero y el codigo; el largo depende de la marca elegida (catalogo MarcaTarjeta)
     $("input[data-solo-digitos]").on("input", function () {
         var limpio = this.value.replace(/[^0-9]/g, "");

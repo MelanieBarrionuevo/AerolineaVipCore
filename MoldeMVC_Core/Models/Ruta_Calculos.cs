@@ -39,11 +39,15 @@ namespace MoldeMVC_Core.Models
             return string.Join(" · ", dias.Select(Vuelo.NombreDia));
         }
 
-        // Hay conexion si entre la llegada del primer tramo y la salida del segundo pasan al menos 30 minutos
+        // La espera en la escala es de 60 a 240 minutos
+        public const int MinutosMinimosConexion = 60;
+        public const int MinutosMaximosConexion = 240;
+
         public static bool Conecta(string? llegada, string? salida)
         {
             return TimeSpan.TryParse(llegada, out var l) && TimeSpan.TryParse(salida, out var s)
-                && s - l >= TimeSpan.FromMinutes(30);
+                && s - l >= TimeSpan.FromMinutes(MinutosMinimosConexion)
+                && s - l <= TimeSpan.FromMinutes(MinutosMaximosConexion);
         }
 
         // Dias en que el tramo 1 (origen -> escala) conecta con el tramo 2 (escala -> destino) el mismo dia
@@ -56,7 +60,7 @@ namespace MoldeMVC_Core.Models
                 .Distinct().OrderBy(d => d).ToList();
         }
 
-        // Destinos que se pueden buscar desde un origen (pantallas 1 y 5).
+        // Destinos que se pueden buscar desde un origen.
         // Directos, y con UNA escala solo cuando no hay ruta directa (ej.: Quito -> Galapagos por Guayaquil).
         public static List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)> DestinosDesde(IEnumerable<Ruta> rutas, string? origen)
         {

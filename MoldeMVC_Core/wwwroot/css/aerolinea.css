@@ -1,6 +1,6 @@
 ﻿/* =====================================================================
    Aerolinea VIP - estilos propios (site.css queda como viene en el molde)
-   Segun los wireframes (11.4): identidad sobria azul oscuro, blanco, gris
+   Identidad sobria azul oscuro, blanco, gris
    y dorado; colores OBLIGATORIOS de asientos: verde = disponible,
    morado = reservado, rojo = ocupado; foco visible y "*" en obligatorios.
    ===================================================================== */
@@ -12,7 +12,7 @@
     --av-gris: #5b6b80;
     --av-gris-claro: #f4f6f9;
     --av-borde: #dee2e6;
-    /* Semantica obligatoria de asientos (wireframes, 6.2) */
+    /* Semantica obligatoria de asientos */
     --av-disponible: #198754; /* verde */
     --av-reservado: #6f42c1; /* morado */
     --av-ocupado: #dc3545; /* rojo */
@@ -75,7 +75,7 @@ button:focus-visible,
     background-color: var(--av-reservado) !important;
 }
 
-/* ---------- Asientos del Phenom 300E (pantallas 7 y 8) ---------- */
+/* ---------- Asientos del Phenom 300E ---------- */
 .asiento-disponible {
     color: #fff !important;
     background-color: var(--av-disponible) !important;
@@ -268,14 +268,14 @@ button:focus-visible,
     grid-row: 3;
 }
 
-/* Aviso de privacidad desplazable (pantalla 3) */
+/* Aviso de privacidad desplazable */
 .aviso-privacidad {
     max-height: 120px;
     overflow-y: auto;
     background: var(--av-gris-claro);
 }
 
-/* ---------- Pagina de inicio (pantalla 1) ---------- */
+/* ---------- Pagina de inicio ---------- */
 .inicio-portada {
     background: linear-gradient(135deg, var(--av-azul) 0%, #1b4479 100%);
     color: #fff;
@@ -326,7 +326,7 @@ button:focus-visible,
     color: var(--av-azul);
 }
 
-/* ---------- Resultados (pantalla 6) ---------- */
+/* ---------- Resultados ---------- */
 .tarjeta-vuelo {
     border-left: 4px solid var(--av-azul);
 }
@@ -361,7 +361,7 @@ button:focus-visible,
     font-size: .875rem;
 }
 
-/* ---------- Recorrido del cliente (pantallas 8 a 14) ---------- */
+/* ---------- Recorrido del cliente ---------- */
 .pasos-compra {
     display: flex;
     flex-wrap: wrap;
@@ -393,7 +393,7 @@ button:focus-visible,
         color: var(--av-disponible);
     }
 
-/* Asientos como botones (pantalla 8): minimo 44px para tocar en movil */
+/* Asientos como botones: minimo 44px para tocar en movil */
 button.cabina-asiento {
     border: 2px solid transparent;
     min-height: 56px;
@@ -406,7 +406,7 @@ button.cabina-asiento {
         cursor: not-allowed;
     }
 
-/* Su seleccion: borde negro grueso + ✓ (wireframes, 6.2) */
+/* Su seleccion: borde negro grueso + ✓ */
 .asiento-seleccionado,
 .asiento-muestra-seleccion {
     border: 4px solid #000 !important;

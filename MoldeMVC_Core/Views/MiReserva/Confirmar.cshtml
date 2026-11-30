@@ -5,7 +5,7 @@
     var seleccion = ViewData["Seleccion"] as Reserva ?? new Reserva();
 }
 
-@* Pantalla 10 de los wireframes: reserva de pasajes *@
+@* Reserva de pasajes *@
 <partial name="_Pasos" model="3" />
 <h1>Confirme su reserva</h1>
 
@@ -71,9 +71,10 @@
 
 <div class="border rounded p-3 mb-3 small text-muted aviso-privacidad" tabindex="0">
     <strong>Condiciones de la reserva.</strong>
-    La reserva pendiente se conserva @Reserva.HorasRetencion horas (DP-07); si no se paga en ese tiempo expira y
-    los asientos se liberan. La reserva solo queda confirmada con un pago aprobado. Los pagos son simulados
-    con fines académicos. Las condiciones de cancelación y reembolso están pendientes de aprobación (DP-08).
+    La reserva pendiente se conserva @Reserva.HorasRetencion horas, o hasta @Reserva.HorasCierreVenta horas antes de la
+    salida si ese plazo es menor; si no se paga a tiempo expira y los asientos se liberan. La reserva solo queda
+    confirmada con un pago aprobado. Los pagos son simulados con fines académicos. Una reserva pagada se puede
+    cancelar hasta @Reserva.HorasMinimasCancelacionPagada horas antes de la salida.
 </div>
 
 <form asp-action="Confirmar" method="post">

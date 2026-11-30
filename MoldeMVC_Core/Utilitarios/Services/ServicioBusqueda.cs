@@ -6,11 +6,11 @@ using MongoDB.Driver;
 namespace MoldeMVC_Core.Utilitarios.Services
 {
     //******************** Servicio del formulario de busqueda de vuelos ********************
-    // Lo usan la pagina de inicio (pantalla 1) y la busqueda (pantalla 5): aeropuertos de origen,
+    // Lo usan la pagina de inicio y la busqueda: aeropuertos de origen,
     // destinos alcanzables desde el origen elegido y dias de operacion de cada destino.
     public class ServicioBusqueda
     {
-        public const string OrigenInicial = "UIO"; // wireframes: valor inicial Quito
+        public const string OrigenInicial = "UIO"; // Valor inicial: Quito
 
         private readonly AerolineaMongoContext _context;
 

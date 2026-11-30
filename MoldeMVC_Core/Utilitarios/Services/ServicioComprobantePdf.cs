@@ -4,7 +4,7 @@ using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Utilitarios.Services
 {
-    // Pantalla 16: PDF del comprobante ACADEMICO con los datos guardados (compra, pago, asientos y emisor).
+    // PDF del comprobante ACADEMICO con los datos guardados (compra, pago, asientos y emisor).
     // Sin paquetes: el PDF se escribe a mano (es un formato de texto) con las fuentes estandar
     // Helvetica y Helvetica-Bold, que todo lector de PDF ya trae. Hoja A4 = 595 x 842 puntos.
     public class ServicioComprobantePdf
@@ -13,7 +13,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
 
         public Task<byte[]> GenerarAsync(Reserva reserva, ComprobanteCompra comprobante, DatosEmisor? emisor, string cliente)
         {
-            // RT-09: se arma fuera del hilo de la peticion
+            // Se arma fuera del hilo de la peticion
             return Task.Run(() => Generar(reserva, comprobante, emisor, cliente));
         }
 

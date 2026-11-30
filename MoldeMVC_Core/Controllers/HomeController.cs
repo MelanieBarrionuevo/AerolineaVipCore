@@ -20,7 +20,7 @@ namespace MoldeMVC_Core.Controllers
             _busqueda = busqueda;
         }
 
-        //******************** Pagina de inicio (pantalla 1, entregable 1) ********************
+        //******************** Pagina de inicio ********************
         // Publica: presenta la aerolinea, el formulario «Encuentra tu vuelo» y los destinos con sus dias
         public async Task<IActionResult> Index()
         {

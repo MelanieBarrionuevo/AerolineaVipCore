@@ -10,13 +10,16 @@ namespace MoldeMVC_Core.Models
     // ======================================================================
     public partial class Aeronave
     {
+        // La flota de la aerolinea se limita a tres aeronaves Embraer Phenom 300E
+        public const int MaximoFlota = 3;
+
         [BsonIgnore]
         public string ModeloTexto => modelo.fabricante + " " + modelo.nombre;
 
         [BsonIgnore]
         public string Texto => matricula + " · " + ModeloTexto;
 
-        // Vuelos asignados (para el detalle, pantalla 19)
+        // Vuelos asignados (para el detalle)
         [BsonIgnore]
         public List<Vuelo> Vuelos { get; set; } = new();
 

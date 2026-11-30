@@ -7,7 +7,7 @@
     var pago = compra.pagos.FirstOrDefault(p => p.estado == "APROBADO") ?? compra.UltimoPago;
 }
 
-@* Vista previa del comprobante academico (pantalla 16); es lo que se imprime *@
+@* Vista previa del comprobante academico; es lo que se imprime *@
 <article class="card mb-3 comprobante" aria-labelledby="tituloVista">
     <div class="card-body">
         <h2 id="tituloVista" class="visually-hidden">Vista previa del comprobante @comprobante.numero</h2>

@@ -12,7 +12,7 @@ namespace MoldeMVC_Core.Models
     [ModelMetadataType(typeof(RutaMetadata))]
     public partial class Ruta : IValidatableObject
     {
-        // RT-02: las frecuencias son los dias y horarios autorizados de la ruta
+        // Las frecuencias son los dias y horarios autorizados de la ruta
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (!string.IsNullOrEmpty(origen?.aeropuertoId) && origen.aeropuertoId == destino?.aeropuertoId)

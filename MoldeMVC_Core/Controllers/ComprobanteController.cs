@@ -10,7 +10,7 @@ using MoldeMVC_Core.Utilitarios.Services;
 
 namespace MoldeMVC_Core.Controllers
 {
-    // Pantalla 16: comprobantes ACADEMICOS. El cliente ve los suyos; counter, administrador y
+    // Comprobantes ACADEMICOS. El cliente ve los suyos; counter, administrador y
     // superusuario (permiso Compras.Ver) ven todos. Vista previa, impresion y descarga en PDF.
     [Authorize]
     public class ComprobanteController : Controller

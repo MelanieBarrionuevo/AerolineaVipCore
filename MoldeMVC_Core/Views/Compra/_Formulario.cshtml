@@ -26,7 +26,7 @@
             <label asp-for="estado" class="form-label">Nuevo estado</label>
             <select asp-for="estado" asp-items="ViewBag.Estados" class="form-select"></select>
             <span asp-validation-for="estado" class="text-danger"></span>
-            <div class="form-text">PAGADA solo con un pago aprobado (RT-04). Al anular, el pago aprobado queda REVERSADO.</div>
+            <div class="form-text">PAGADA solo con un pago aprobado. Al anular, el pago aprobado queda REVERSADO.</div>
         </div>
     }
 </div>

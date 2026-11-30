@@ -6,9 +6,9 @@ using MongoDB.Driver;
 
 namespace MoldeMVC_Core.Utilitarios.Services
 {
-    //******************** Servicio del recorrido del cliente (pantallas 8 a 14) ********************
+    //******************** Servicio del recorrido del cliente ********************
     // - Guarda en la SESION la seleccion temporal (asientos y pasajeros) hasta confirmar la reserva.
-    // - Revalida en el servidor la disponibilidad (RNP-04) antes de registrar.
+    // - Revalida en el servidor la disponibilidad antes de registrar.
     // - Registra reserva, pasajeros y asientos; si algo falla, deshace lo guardado.
     // - Registra el pago simulado y la cancelacion con las mismas reglas del CRUD.
     public class ServicioViaje
@@ -66,7 +66,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
 
         // ======================= VUELOS Y ASIENTOS =======================
 
-        // DP-07: las reservas pendientes vencidas pasan a EXPIRADA y liberan sus asientos (18.1)
+        // Las reservas pendientes vencidas pasan a EXPIRADA y liberan sus asientos
         public async Task ExpirarVencidasAsync()
         {
             var ahora = AerolineaMongoContext.Ahora();
@@ -104,14 +104,15 @@ namespace MoldeMVC_Core.Utilitarios.Services
             return lista.Select(id => vuelos.FirstOrDefault(v => v._id == id)).Where(v => v != null).Select(v => v!).ToList();
         }
 
-        // Pantalla 8: cada pasajero con un asiento libre y distinto en cada tramo (RNP-04, RF-013, RF-015)
+        // Cada pasajero con un asiento libre y distinto en cada tramo
         public List<string> ValidarSeleccion(List<Vuelo> vuelos, Reserva seleccion, int pasajeros)
         {
             var errores = new List<string>();
-            var hoy = DateTime.Today;
+            // La venta de un vuelo se cierra 2 horas antes de su salida
+            var cierre = AerolineaMongoContext.Ahora().AddHours(Reserva.HorasCierreVenta);
             foreach (var (vuelo, t) in vuelos.Select((v, i) => (v, i + 1)))
             {
-                if (!vuelo.Comercializable || vuelo.fechaOperacion.Date < hoy)
+                if (!vuelo.Comercializable || vuelo.Salida < cierre)
                 {
                     errores.Add("El vuelo " + vuelo.Codigo + " ya no está disponible para la venta.");
                     continue;
@@ -147,7 +148,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
             return errores.Distinct().ToList();
         }
 
-        // ======================= REGISTRAR LA RESERVA (pantalla 10) =======================
+        // ======================= REGISTRAR LA RESERVA =======================
 
         // Registra pasajeros (reutiliza el que ya existe con el mismo documento), la reserva PENDIENTE
         // y sus asientos PENDIENTE (morado). Si un paso falla, se deshace lo guardado.
@@ -185,7 +186,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
                     idsPasajeros.Add(p._id);
                 }
 
-                // RF-017: un pasajero no puede tener dos asientos vigentes en el mismo vuelo
+                // Un pasajero no puede tener dos asientos vigentes en el mismo vuelo
                 var ocupan = await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.In(a => a.vueloId, vuelos.Select(v => v._id)));
                 foreach (var v in vuelos)
                 {
@@ -203,7 +204,8 @@ namespace MoldeMVC_Core.Utilitarios.Services
                     return (null, errores);
                 }
 
-                // 2. Reserva PENDIENTE del usuario autenticado (DP-07: expira en 24 horas)
+                // 2. Reserva PENDIENTE del usuario autenticado
+                // Expira en 24 horas o 2 horas antes de la primera salida, lo que ocurra primero
                 var ahora = AerolineaMongoContext.Ahora();
                 var reserva = new Reserva
                 {
@@ -211,7 +213,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
                     idSql = await _context.SiguienteIdSqlAsync(_context.Reservas),
                     usuarioId = usuarioId,
                     fechaCreacion = ahora,
-                    fechaExpiracion = Reserva.Expiracion(ahora),
+                    fechaExpiracion = Reserva.Expiracion(ahora, vuelos.Min(v => v.Salida)),
                     estado = "PENDIENTE"
                 };
                 reserva.codigoReserva = Reserva.Codigo(reserva.idSql);
@@ -317,7 +319,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
             }
         }
 
-        // ======================= COMPRA Y PAGO SIMULADO (pantalla 11) =======================
+        // ======================= COMPRA Y PAGO SIMULADO =======================
 
         // La compra de la reserva; si no existe, se crea PENDIENTE con el importe calculado en el servidor
         public async Task<Compra> ObtenerOCrearCompraAsync(Reserva reserva)
@@ -337,7 +339,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
                 importe = reserva.Asignaciones.Where(a => a.estado == "PENDIENTE" || a.estado == "CONFIRMADA").Sum(a => a.importeTramo),
                 moneda = (await _context.ObtenerCatalogoAsync("Moneda")).FirstOrDefault()?.codigo ?? "USD",
                 estado = "PENDIENTE",
-                // RF-034: clave unica de la operacion
+                // Clave unica de la operacion
                 claveIdempotencia = Guid.NewGuid().ToString()
             };
             await _context.Compras.InsertOneAsync(compra);
@@ -345,7 +347,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
         }
 
         // Registra el pago simulado (solo marca, ultimos 4 digitos, titular y codigo SIM-...).
-        // Aprobado: compra PAGADA, reserva y asientos CONFIRMADA (RT-04) y sus comprobantes.
+        // Aprobado: compra PAGADA, reserva y asientos CONFIRMADA y sus comprobantes.
         public async Task<string> RegistrarPagoAsync(Compra compra, Reserva reserva, PagoCompra pago, string numeroTarjeta)
         {
             var numero = numeroTarjeta.Replace(" ", "");
@@ -359,14 +361,14 @@ namespace MoldeMVC_Core.Utilitarios.Services
             pago.esSimulado = true;
             pago.mensajeResultado = pago.estado == "APROBADO" ? "Pago simulado aprobado." : "Pago simulado rechazado.";
 
-            // RF-034: solo si la compra sigue PENDIENTE y sin pago aprobado (un doble clic no cobra dos veces)
+            // Solo si la compra sigue PENDIENTE y sin pago aprobado (un doble clic no cobra dos veces)
             var filtro = Builders<Compra>.Filter.Eq(c => c._id, compra._id)
                 & Builders<Compra>.Filter.Eq(c => c.estado, "PENDIENTE")
                 & Builders<Compra>.Filter.Not(Builders<Compra>.Filter.ElemMatch(c => c.pagos, p => p.estado == "APROBADO"));
             var cambios = Builders<Compra>.Update.Push(c => c.pagos, pago);
             if (pago.estado == "APROBADO")
             {
-                // DP-05: se emiten la confirmacion (CNF-) y el comprobante de venta academico (ACAD-)
+                // Se emiten la confirmacion (CNF-) y el comprobante de venta academico (ACAD-)
                 var todas = await _context.Compras.Find(Builders<Compra>.Filter.Empty).ToListAsync();
                 var idComprobante = await _context.SiguienteIdSqlAsync(_context.Compras, "comprobantes");
                 var comprobantes = new[] { "CONFIRMACION", "FACTURA" }.Select((tipo, i) => new ComprobanteCompra
@@ -396,11 +398,12 @@ namespace MoldeMVC_Core.Utilitarios.Services
             return pago.estado;
         }
 
-        // ======================= CANCELAR (pantalla 14) =======================
+        // ======================= CANCELAR =======================
 
-        // Reserva CANCELADA y sus asientos CANCELADA (vuelven a verde). DP-08 sin politica de reembolso
-        // aprobada: una compra pendiente se anula; una pagada queda registrada sin reembolso automatico.
-        public async Task<bool> CancelarAsync(Reserva reserva)
+        // Reserva CANCELADA y sus asientos CANCELADA (vuelven a verde). Una compra pendiente se anula.
+        // Una compra pagada se anula con reverso simulado del pago (REVERSADO, con el motivo), la
+        // confirmacion pasa a ANULADO y se emite una nota de credito academica.
+        public async Task<bool> CancelarAsync(Reserva reserva, string? motivo)
         {
             var resultado = await _context.Reservas.UpdateOneAsync(
                 Builders<Reserva>.Filter.Eq(r => r._id, reserva._id) & Builders<Reserva>.Filter.In(r => r.estado, new[] { "PENDIENTE", "CONFIRMADA" }),
@@ -416,10 +419,35 @@ namespace MoldeMVC_Core.Utilitarios.Services
             await _context.Compras.UpdateManyAsync(
                 Builders<Compra>.Filter.Eq(c => c.reservaId, reserva._id) & Builders<Compra>.Filter.Eq(c => c.estado, "PENDIENTE"),
                 Builders<Compra>.Update.Set(c => c.estado, "ANULADA"));
+
+            var compra = await _context.Compras.Find(c => c.reservaId == reserva._id && c.estado == "PAGADA").FirstOrDefaultAsync();
+            if (compra != null)
+            {
+                foreach (var pago in compra.pagos.Where(p => p.estado == "APROBADO"))
+                {
+                    pago.estado = "REVERSADO";
+                    pago.mensajeResultado = "Reverso simulado por cancelación: " + motivo?.Trim();
+                }
+                foreach (var c in compra.comprobantes.Where(c => c.tipo == "CONFIRMACION" && c.estado == "EMITIDO"))
+                {
+                    c.estado = "ANULADO";
+                }
+                compra.comprobantes.Add(new ComprobanteCompra
+                {
+                    idSql = await _context.SiguienteIdSqlAsync(_context.Compras, "comprobantes"),
+                    tipo = "NOTA_CREDITO",
+                    numero = Compra.SiguienteNumero(await _context.Compras.Find(Builders<Compra>.Filter.Empty).ToListAsync(), "NOTA_CREDITO"),
+                    fechaEmision = AerolineaMongoContext.Ahora(),
+                    estado = "EMITIDO"
+                });
+                await _context.Compras.UpdateOneAsync(
+                    Builders<Compra>.Filter.Eq(c => c._id, compra._id) & Builders<Compra>.Filter.Eq(c => c.estado, "PAGADA"),
+                    Builders<Compra>.Update.Set(c => c.estado, "ANULADA").Set(c => c.pagos, compra.pagos).Set(c => c.comprobantes, compra.comprobantes));
+            }
             return true;
         }
 
-        // ======================= CHECK-IN (pantalla 15) =======================
+        // ======================= CHECK-IN =======================
 
         // Busca la reserva por codigo y documento de uno de sus pasajeros (mensaje neutral si no coincide).
         // El titular ve solo las suyas; el counter (Asignaciones.Actualizar) puede atender cualquiera.
@@ -479,7 +507,7 @@ namespace MoldeMVC_Core.Utilitarios.Services
             return (registrados, errores);
         }
 
-        // ======================= COMPROBANTES (pantalla 16) =======================
+        // ======================= COMPROBANTES =======================
 
         // Compras con comprobantes: las del usuario o, con Compras.Ver, las de todos
         public async Task<List<Reserva>> ReservasConComprobantesAsync(string usuarioId, bool verTodas)

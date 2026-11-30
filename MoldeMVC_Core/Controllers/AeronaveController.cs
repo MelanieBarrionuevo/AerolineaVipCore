@@ -33,7 +33,7 @@ namespace MoldeMVC_Core.Controllers
             return View(aeronaves);
         }
 
-        // GET: Aeronave/Details/5  (pantalla 19: revisar asignaciones)
+        // GET: Aeronave/Details/5  (revisar asignaciones)
         [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
@@ -59,6 +59,12 @@ namespace MoldeMVC_Core.Controllers
         [AutorizarPermiso(ModulosSistema.Aeronaves, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
+            // Flota completa: no se ofrece el formulario
+            if (await _context.Aeronaves.CountDocumentsAsync(Builders<Aeronave>.Filter.Empty) >= Aeronave.MaximoFlota)
+            {
+                TempData["Error"] = "La flota permite como máximo " + Aeronave.MaximoFlota + " aeronaves. Modifique una existente.";
+                return RedirectToAction(nameof(Index));
+            }
             var aeronave = new Aeronave
             {
                 modelo = new ModeloAeronave { fabricante = "Embraer", nombre = "Phenom 300E" },
@@ -74,6 +80,11 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("matricula,estado,modelo,asientos")] Aeronave aeronave)
         {
+            // Validacion del servidor: la flota no supera el maximo permitido
+            if (await _context.Aeronaves.CountDocumentsAsync(Builders<Aeronave>.Filter.Empty) >= Aeronave.MaximoFlota)
+            {
+                ModelState.AddModelError("", "La flota permite como máximo " + Aeronave.MaximoFlota + " aeronaves.");
+            }
             if (ModelState.IsValid)
             {
                 await ValidarEstadoAsync(aeronave);
@@ -205,7 +216,7 @@ namespace MoldeMVC_Core.Controllers
             }
             catch (MongoException)
             {
-                // RT-08: mensaje sin detalles tecnicos
+                // Mensaje sin detalles tecnicos
                 ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
                 return View("Delete", aeronave);
             }

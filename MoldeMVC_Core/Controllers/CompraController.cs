@@ -35,7 +35,7 @@ namespace MoldeMVC_Core.Controllers
             return View(compras);
         }
 
-        // GET: Compra/Details/5  (pantalla 12: pagos y comprobantes)
+        // GET: Compra/Details/5  (pagos y comprobantes)
         [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
@@ -102,7 +102,7 @@ namespace MoldeMVC_Core.Controllers
                 compra.idSql = await _context.SiguienteIdSqlAsync(_context.Compras);
                 compra.fechaCompra = AerolineaMongoContext.Ahora();
                 compra.moneda = (await _context.ObtenerCatalogoAsync("Moneda")).FirstOrDefault()?.codigo ?? "USD";
-                // RF-034: clave unica de la operacion
+                // Clave unica de la operacion
                 compra.claveIdempotencia = Guid.NewGuid().ToString();
                 await _context.Compras.InsertOneAsync(compra);
                 return RedirectToAction(nameof(Pagar), new { id = compra._id });
@@ -151,10 +151,10 @@ namespace MoldeMVC_Core.Controllers
             {
                 ModelState.AddModelError("estado", "No se puede pasar de " + original.estado + " a " + compra.estado + ".");
             }
-            // RT-04: PAGADA solo con un pago aprobado
+            // PAGADA solo con un pago aprobado
             if (compra.estado == "PAGADA" && original.estado != "PAGADA" && !original.TienePagoAprobado)
             {
-                ModelState.AddModelError("estado", "La compra solo queda pagada con un pago aprobado (RT-04).");
+                ModelState.AddModelError("estado", "La compra solo queda pagada con un pago aprobado.");
             }
             if (!ModelState.IsValid)
             {
@@ -226,7 +226,7 @@ namespace MoldeMVC_Core.Controllers
             catch (MongoException)
             {
                 await CargarReservasAsync(new List<Compra> { compra });
-                // RT-08: mensaje sin detalles tecnicos
+                // Mensaje sin detalles tecnicos
                 ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
                 return View("Delete", compra);
             }
@@ -234,7 +234,7 @@ namespace MoldeMVC_Core.Controllers
 
         // ======================= PAGO Y COMPROBANTES =======================
 
-        // GET: Compra/Pagar/5  (pantalla 11: pago simulado)
+        // GET: Compra/Pagar/5  (pago simulado)
         [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Pagar(string id)
         {
@@ -307,7 +307,7 @@ namespace MoldeMVC_Core.Controllers
             pago.esSimulado = true;
             pago.mensajeResultado = pago.estado == "APROBADO" ? "Pago simulado aprobado." : "Pago simulado rechazado.";
 
-            // RF-034: el filtro exige que la compra siga PENDIENTE y sin pago aprobado (un doble clic no cobra dos veces)
+            // El filtro exige que la compra siga PENDIENTE y sin pago aprobado (un doble clic no cobra dos veces)
             var filtro = Builders<Compra>.Filter.Eq(c => c._id, compra._id)
                 & Builders<Compra>.Filter.Eq(c => c.estado, "PENDIENTE")
                 & Builders<Compra>.Filter.Not(Builders<Compra>.Filter.ElemMatch(c => c.pagos, p => p.estado == "APROBADO"));
@@ -326,7 +326,7 @@ namespace MoldeMVC_Core.Controllers
 
                 if (pago.estado == "APROBADO")
                 {
-                    // RT-04: con el pago aprobado la reserva queda CONFIRMADA y sus asientos ocupados
+                    // Con el pago aprobado la reserva queda CONFIRMADA y sus asientos ocupados
                     await _context.Reservas.UpdateManyAsync(Builders<Reserva>.Filter.Eq(r => r._id, compra.reservaId) & Builders<Reserva>.Filter.Eq(r => r.estado, "PENDIENTE"), Builders<Reserva>.Update.Set(r => r.estado, "CONFIRMADA").Set(r => r.fechaExpiracion, null));
                     await _context.Asignaciones.UpdateManyAsync(Builders<Asignacion>.Filter.Eq(a => a.reservaId, compra.reservaId) & Builders<Asignacion>.Filter.Eq(a => a.estado, "PENDIENTE"), Builders<Asignacion>.Update.Set(a => a.estado, "CONFIRMADA"));
                     TempData["Mensaje"] = "Pago aprobado. La compra quedó pagada y la reserva confirmada.";
@@ -360,7 +360,7 @@ namespace MoldeMVC_Core.Controllers
             return View(comprobante);
         }
 
-        // POST: Compra/EmitirComprobante/5  (RF-031)
+        // POST: Compra/EmitirComprobante/5
         [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Actualizar)]
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -410,7 +410,7 @@ namespace MoldeMVC_Core.Controllers
             return RedirectToAction(nameof(Comprobante), new { id, numero = comprobante.numero });
         }
 
-        // GET: Compra/Comprobante/5?numero=CNF-000001  (pantalla 16: visualizar e imprimir)
+        // GET: Compra/Comprobante/5?numero=CNF-000001  (visualizar e imprimir)
         [AutorizarPermiso(ModulosSistema.Compras, AccionesPermiso.Ver)]
         public async Task<IActionResult> Comprobante(string id, string numero)
         {

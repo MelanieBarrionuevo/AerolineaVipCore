@@ -12,12 +12,12 @@ namespace MoldeMVC_Core.Models
     [ModelMetadataType(typeof(AeronaveMetadata))]
     public partial class Aeronave : IValidatableObject
     {
-        // RT-01: maximo 7 asientos, sin numeros ni codigos repetidos
+        // Maximo 7 asientos, sin numeros ni codigos repetidos
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (asientos == null || asientos.Count == 0 || asientos.Count > 7)
             {
-                yield return new ValidationResult("La aeronave debe tener entre 1 y 7 asientos (RT-01).");
+                yield return new ValidationResult("La aeronave debe tener entre 1 y 7 asientos.");
                 yield break;
             }
             if (asientos.GroupBy(a => a.numeroAsiento).Any(g => g.Count() > 1))
@@ -72,7 +72,7 @@ namespace MoldeMVC_Core.Models
     public class AsientoAeronaveMetadata
     {
         [Display(Name = "N.º")]
-        [Range(1, 7, ErrorMessage = "El número de asiento va de 1 a 7 (RT-01).")]
+        [Range(1, 7, ErrorMessage = "El número de asiento va de 1 a 7.")]
         public int numeroAsiento { get; set; }
 
         [Display(Name = "Código")]

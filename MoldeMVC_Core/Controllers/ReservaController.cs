@@ -26,7 +26,7 @@ namespace MoldeMVC_Core.Controllers
 
         // ======================= LISTAR Y DETALLE =======================
 
-        // GET: Reserva?estado=...  (pantalla 13)
+        // GET: Reserva?estado=...
         [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index(string? estado)
         {
@@ -95,7 +95,7 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("usuarioId,fechaExpiracion,estado")] Reserva reserva)
         {
-            // RT-04: una reserva nueva nace PENDIENTE; se confirma solo con un pago aprobado
+            // Una reserva nueva nace PENDIENTE; se confirma solo con un pago aprobado
             reserva.estado = "PENDIENTE";
             if (!string.IsNullOrEmpty(reserva.usuarioId) && await _userManager.FindByIdAsync(reserva.usuarioId) == null)
             {
@@ -131,7 +131,7 @@ namespace MoldeMVC_Core.Controllers
 
         // ======================= EDITAR =======================
 
-        // GET: Reserva/Edit/5  (pantalla 14: cambio de estado y cancelacion)
+        // GET: Reserva/Edit/5  (cambio de estado y cancelacion)
         [AutorizarPermiso(ModulosSistema.Reservas, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
@@ -160,16 +160,16 @@ namespace MoldeMVC_Core.Controllers
                 return NotFound();
             }
 
-            // RF-023: transiciones aprobadas (logica en Reserva_Calculos)
+            // Transiciones aprobadas (logica en Reserva_Calculos)
             if (!Reserva.EstadosPermitidos(original.estado).Contains(reserva.estado))
             {
                 ModelState.AddModelError("estado", "No se puede pasar de " + original.estado + " a " + reserva.estado + ".");
             }
-            // RT-04: CONFIRMADA solo con un pago aprobado registrado
+            // CONFIRMADA solo con un pago aprobado registrado
             if (reserva.estado == "CONFIRMADA" && original.estado != "CONFIRMADA" &&
                 !await _context.Compras.Find(c => c.reservaId == id && c.pagos.Any(p => p.estado == "APROBADO")).AnyAsync())
             {
-                ModelState.AddModelError("estado", "La reserva solo se confirma con un pago aprobado (RT-04). Registre la compra y el pago.");
+                ModelState.AddModelError("estado", "La reserva solo se confirma con un pago aprobado. Registre la compra y el pago.");
             }
             if (!ModelState.IsValid)
             {
@@ -249,7 +249,7 @@ namespace MoldeMVC_Core.Controllers
             }
             catch (MongoException)
             {
-                // RT-08: mensaje sin detalles tecnicos
+                // Mensaje sin detalles tecnicos
                 ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
                 return View("Delete", reserva);
             }
@@ -269,7 +269,7 @@ namespace MoldeMVC_Core.Controllers
             ViewData["EstadoActual"] = estadoActual;
         }
 
-        // Usuarios de Identity (SQL Server). RT-06: en MongoDB solo se guarda su Id.
+        // Usuarios de Identity (SQL Server). En MongoDB solo se guarda su Id.
         private async Task<Dictionary<string, string>> UsuariosAsync()
         {
             var usuarios = await EntityFrameworkQueryableExtensions.ToListAsync(_userManager.Users.OrderBy(u => u.UserName));

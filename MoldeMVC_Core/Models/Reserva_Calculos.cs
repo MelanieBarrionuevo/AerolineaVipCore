@@ -29,7 +29,7 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string ExpiraTexto => fechaExpiracion == null ? "—" : fechaExpiracion.Value.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
-        // ---------- Datos del viaje (pantallas 10 a 14) ----------
+        // ---------- Datos del viaje ----------
         // Vuelos de la reserva en orden (cada asiento trae su Vuelo)
         [BsonIgnore]
         public List<Vuelo> VuelosReserva => Asignaciones.Where(a => a.Vuelo != null).Select(a => a.Vuelo!)
@@ -56,7 +56,7 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string TotalTexto => Catalogo.Dinero(Total) + " USD";
 
-        // RF-023: transiciones de estado aprobadas
+        // Transiciones de estado aprobadas
         public static string[] EstadosPermitidos(string estadoActual)
         {
             return estadoActual switch
@@ -79,13 +79,20 @@ namespace MoldeMVC_Core.Models
             };
         }
 
-        // DP-07 (decision del grupo): una reserva pendiente se conserva 24 horas; luego expira y libera sus asientos
+        // Una reserva pendiente se conserva 24 horas o hasta 2 horas antes
+        // de la primera salida, lo que ocurra primero; la venta de un vuelo se cierra 2 horas antes
         public const int HorasRetencion = 24;
+        public const int HorasCierreVenta = 2;
 
-        public static DateTime Expiracion(DateTime ahora)
+        public static DateTime Expiracion(DateTime ahora, DateTime primeraSalida)
         {
-            return ahora.AddHours(HorasRetencion);
+            var porRetencion = ahora.AddHours(HorasRetencion);
+            var porSalida = primeraSalida.AddHours(-HorasCierreVenta);
+            return porRetencion < porSalida ? porRetencion : porSalida;
         }
+
+        // Una reserva pagada se cancela hasta 48 horas antes de la primera salida
+        public const int HorasMinimasCancelacionPagada = 48;
 
         // Pendiente con la fecha de expiracion ya cumplida
         public bool Vencida(DateTime ahora)
@@ -93,16 +100,20 @@ namespace MoldeMVC_Core.Models
             return estado == "PENDIENTE" && fechaExpiracion != null && fechaExpiracion.Value <= ahora;
         }
 
-        // Pantalla 14: no se cancela una reserva cancelada o expirada, ni con un vuelo que ya salio
-        public string? MotivoNoCancelar(IEnumerable<Vuelo> vuelos, DateTime hoy)
+        // No se cancela una reserva cancelada o expirada, ni con un vuelo que ya salio
+        public string? MotivoNoCancelar(IEnumerable<Vuelo> vuelos, DateTime ahora)
         {
             if (estado != "PENDIENTE" && estado != "CONFIRMADA")
             {
                 return "La reserva ya está " + estado.ToLower() + ".";
             }
-            if (vuelos.Any(v => v.fechaOperacion.Date < hoy.Date || v.estado == "COMPLETADO"))
+            if (vuelos.Any(v => v.Salida <= ahora || v.estado == "COMPLETADO"))
             {
                 return "La reserva tiene un vuelo que ya se realizó.";
+            }
+            if (estado == "CONFIRMADA" && vuelos.Any(v => v.Salida.AddHours(-HorasMinimasCancelacionPagada) < ahora))
+            {
+                return "Una reserva pagada se cancela hasta " + HorasMinimasCancelacionPagada + " horas antes de la salida. Acérquese a la administración.";
             }
             if (Asignaciones.Any(a => a.TieneCheckIn))
             {
@@ -116,7 +127,7 @@ namespace MoldeMVC_Core.Models
             return "RV" + idSql.ToString("D8");
         }
 
-        // Pantalla 21 «Reservas por estado»: cuantas reservas, asientos e importe hay en cada estado
+        // «Reservas por estado»: cuantas reservas, asientos e importe hay en cada estado
         // (las reservas deben venir con sus Asignaciones)
         public static List<(string Estado, int Reservas, int Asientos, decimal Importe)> ResumenPorEstado(IEnumerable<Reserva> reservas)
         {

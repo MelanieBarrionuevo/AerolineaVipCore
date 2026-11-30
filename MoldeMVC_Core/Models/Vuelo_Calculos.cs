@@ -64,7 +64,7 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string ClaseDisponibilidad => AsientosDisponibles == null ? "text-bg-secondary" : AsientosDisponibles == 0 ? "text-bg-danger" : "text-bg-success";
 
-        // Codigo comercial del vuelo (wireframes: VIP00000)
+        // Codigo comercial del vuelo (formato VIP00000)
         [BsonIgnore]
         public string Codigo => "VIP" + idSql.ToString("D5");
 
@@ -72,11 +72,11 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public DateTime Salida => fechaOperacion.Date + (TimeSpan.TryParse(frecuencia?.horaSalida, out var h) ? h : TimeSpan.Zero);
 
-        // Se puede vender: programado o confirmado, con aeronave asignada (RNP-01)
+        // Se puede vender: programado o confirmado, con aeronave asignada
         [BsonIgnore]
         public bool Comercializable => (estado == "PROGRAMADO" || estado == "CONFIRMADO") && aeronave != null;
 
-        // Franja del horario para el filtro de resultados (pantalla 6)
+        // Franja del horario para el filtro de resultados
         public static string Franja(string? hora)
         {
             if (!TimeSpan.TryParse(hora, out var h)) return "";
@@ -101,7 +101,7 @@ namespace MoldeMVC_Core.Models
             return diaSemana >= 1 && diaSemana <= 7 ? Dias[diaSemana] : "";
         }
 
-        // RT-02: la fecha debe caer en el dia de la frecuencia. Devuelve el error o null.
+        // La fecha debe caer en el dia de la frecuencia. Devuelve el error o null.
         public string? ValidarDiaFrecuencia()
         {
             var dia = DiaSemana(fechaOperacion);
@@ -109,7 +109,7 @@ namespace MoldeMVC_Core.Models
                 : "La fecha cae " + Dias[dia] + ", pero esta frecuencia opera los " + Dias[frecuencia.diaSemana] + ".";
         }
 
-        // RT-03: busca un vuelo del mismo dia y aeronave cuyo horario se cruce con este
+        // Busca un vuelo del mismo dia y aeronave cuyo horario se cruce con este
         public Vuelo? BuscarCruce(IEnumerable<Vuelo> mismoDia)
         {
             var salida = TimeSpan.Parse(frecuencia.horaSalida);
@@ -167,7 +167,7 @@ namespace MoldeMVC_Core.Models
         public string Estado { get; set; } = "DISPONIBLE";
         public bool Ocupado => Estado != "DISPONIBLE";
         public string EstadoTexto => Estado == "OCUPADO" ? "Ocupado" : Estado == "RESERVADO" ? "Reservado" : "Disponible";
-        // Colores obligatorios de los wireframes: verde disponible, morado reservado, rojo ocupado (aerolinea.css)
+        // Colores de los asientos: verde disponible, morado reservado, rojo ocupado (aerolinea.css)
         public string ClaseEstado => Estado == "OCUPADO" ? "asiento-ocupado" : Estado == "RESERVADO" ? "asiento-reservado" : "asiento-disponible";
     }
 }

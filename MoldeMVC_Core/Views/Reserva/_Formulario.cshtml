@@ -15,7 +15,7 @@
                 <option value="">-- Seleccione --</option>
             </select>
             <span asp-validation-for="usuarioId" class="text-danger"></span>
-            <div class="form-text">Usuarios de Identity (SQL Server). En MongoDB solo se guarda su Id (RT-06).</div>
+            <div class="form-text">Usuarios de Identity (SQL Server). En MongoDB solo se guarda su Id.</div>
         </div>
     }
     else
@@ -25,7 +25,7 @@
             <label asp-for="estado" class="form-label">Nuevo estado</label>
             <select asp-for="estado" asp-items="ViewBag.Estados" class="form-select"></select>
             <span asp-validation-for="estado" class="text-danger"></span>
-            <div class="form-text">Cancelar o expirar libera los asientos (18.1). Confirmar exige un pago aprobado (RT-04).</div>
+            <div class="form-text">Cancelar o expirar libera los asientos. Confirmar exige un pago aprobado.</div>
         </div>
     }
     <div class="col-md-6">

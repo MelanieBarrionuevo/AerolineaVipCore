@@ -25,7 +25,7 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string FechaTexto => fechaCompra.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
-        // Ultimo pago registrado (pantalla 12: resultado del pago)
+        // Ultimo pago registrado (resultado del pago)
         [BsonIgnore]
         public PagoCompra? UltimoPago => pagos.OrderBy(p => p.fechaPago).LastOrDefault();
 
@@ -53,7 +53,7 @@ namespace MoldeMVC_Core.Models
             return null;
         }
 
-        // RF-034: una compra tiene un solo pago aprobado
+        // Una compra tiene un solo pago aprobado
         [BsonIgnore]
         public bool TienePagoAprobado => pagos.Any(p => p.estado == "APROBADO");
 
@@ -67,7 +67,7 @@ namespace MoldeMVC_Core.Models
             };
         }
 
-        // RF-031: que comprobante se puede emitir segun el estado de la compra
+        // Que comprobante se puede emitir segun el estado de la compra
         public string? MotivoNoEmitir(string tipo)
         {
             if (tipo == "NOTA_CREDITO" && estado != "ANULADA")
@@ -159,7 +159,7 @@ namespace MoldeMVC_Core.Models
     }
 
     // ======================================================================
-    // Comprobante embebido: CALCULOS para mostrarlo (pantalla 16)
+    // Comprobante embebido: CALCULOS para mostrarlo
     // ======================================================================
     public partial class ComprobanteCompra
     {
@@ -169,7 +169,7 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string FechaTexto => fechaEmision.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
-        // La confirmacion no lleva importe en la lista (wireframe: «—»)
+        // La confirmacion no lleva importe en la lista (se muestra «—»)
         [BsonIgnore]
         public bool MuestraImporte => tipo != "CONFIRMACION";
 

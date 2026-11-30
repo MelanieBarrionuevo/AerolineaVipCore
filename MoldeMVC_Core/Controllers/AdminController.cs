@@ -8,8 +8,8 @@ using MoldeMVC_Core.Utilitarios.Services;
 
 namespace MoldeMVC_Core.Controllers
 {
-    // Pantalla 17 (panel de accesos, sin indicadores: el dashboard esta excluido de la primera entrega)
-    // y pantalla 21 (consultas y reportes). Solo roles administrativos.
+    // Panel de accesos (sin indicadores: el dashboard esta excluido de la primera entrega)
+    // y consultas y reportes. Solo roles administrativos.
     [Authorize(Roles = RolesSistema.Superusuario + "," + RolesSistema.Administrador)]
     public class AdminController : Controller
     {
@@ -26,7 +26,7 @@ namespace MoldeMVC_Core.Controllers
             _logger = logger;
         }
 
-        // GET: Admin — accesos a las pantallas 18 a 21 segun los permisos del rol
+        // GET: Admin — accesos a los modulos administrativos segun los permisos del rol
         public async Task<IActionResult> Index()
         {
             var esSuper = User.IsInRole(RolesSistema.Superusuario);

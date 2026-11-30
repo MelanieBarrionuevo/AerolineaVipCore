@@ -1,0 +1,18 @@
+﻿@model Pasajero
+
+<div>
+    <h4>@Model.NombreCompleto</h4>
+    <hr />
+    <dl class="row">
+        <dt class="col-sm-3">Documento</dt>
+        <dd class="col-sm-9">@Model.DocumentoTexto</dd>
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.fechaNacimiento)</dt>
+        <dd class="col-sm-9">@Model.FechaNacimientoTexto (@Model.EdadTexto)</dd>
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.correo)</dt>
+        <dd class="col-sm-9">@Model.CorreoTexto</dd>
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.telefono)</dt>
+        <dd class="col-sm-9">@Model.TelefonoTexto</dd>
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.fechaRegistro)</dt>
+        <dd class="col-sm-9">@Model.RegistroTexto</dd>
+    </dl>
+</div>

@@ -1,0 +1,90 @@
+﻿@model Asignacion
+
+@{
+    var esNuevo = string.IsNullOrEmpty(Model._id);
+    var asientos = ViewData["Asientos"] as List<SelectListItem> ?? new List<SelectListItem>();
+    var reservas = (SelectList)ViewData["Reservas"]!;
+    var vuelos = (SelectList)ViewData["Vuelos"]!;
+    var pasajeros = (SelectList)ViewData["Pasajeros"]!;
+}
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="reservaId" class="form-label"></label>
+        @if (esNuevo)
+        {
+            <select asp-for="reservaId" asp-items="reservas" class="form-select" data-recargar="reservaId,vueloId">
+                <option value="">-- Seleccione --</option>
+            </select>
+        }
+        else
+        {
+            <input type="hidden" asp-for="reservaId" />
+            <input class="form-control" value="@(reservas.FirstOrDefault(r => r.Value == Model.reservaId)?.Text)" readonly />
+        }
+        <span asp-validation-for="reservaId" class="text-danger"></span>
+    </div>
+    <div class="col-md-8">
+        <label asp-for="vueloId" class="form-label"></label>
+        @if (esNuevo)
+        {
+            <select asp-for="vueloId" asp-items="vuelos" class="form-select" data-recargar="reservaId,vueloId">
+                <option value="">-- Seleccione --</option>
+            </select>
+            <div class="form-text">Vuelos futuros con aeronave asignada. Al elegirlo se muestran sus asientos y su tarifa.</div>
+        }
+        else
+        {
+            <input type="hidden" asp-for="vueloId" />
+            <input class="form-control" value="@(vuelos.FirstOrDefault(v => v.Value == Model.vueloId)?.Text)" readonly />
+        }
+        <span asp-validation-for="vueloId" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="pasajeroId" class="form-label"></label>
+        @if (esNuevo)
+        {
+            <select asp-for="pasajeroId" asp-items="pasajeros" class="form-select">
+                <option value="">-- Seleccione --</option>
+            </select>
+            <div class="form-text"><a asp-controller="Pasajero" asp-action="Create" target="_blank">Registrar un pasajero nuevo</a></div>
+        }
+        else
+        {
+            <input type="hidden" asp-for="pasajeroId" />
+            <input class="form-control" value="@(pasajeros.FirstOrDefault(p => p.Value == Model.pasajeroId)?.Text)" readonly />
+        }
+        <span asp-validation-for="pasajeroId" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="numeroAsiento" class="form-label"></label>
+        @if (asientos.Count > 0)
+        {
+            <select asp-for="numeroAsiento" asp-items="asientos" class="form-select"></select>
+        }
+        else
+        {
+            <input asp-for="numeroAsiento" class="form-control" />
+        }
+        <span asp-validation-for="numeroAsiento" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="importeTramo" class="form-label"></label>
+        <input asp-for="importeTramo" class="form-control" />
+        <span asp-validation-for="importeTramo" class="text-danger"></span>
+    </div>
+    @if (esNuevo)
+    {
+        <input type="hidden" asp-for="estado" />
+    }
+    else
+    {
+        <div class="col-md-4">
+            <label asp-for="estado" class="form-label"></label>
+            <select asp-for="estado" asp-items="ViewBag.Estados" class="form-select"></select>
+            <span asp-validation-for="estado" class="text-danger"></span>
+        </div>
+    }
+</div>
+

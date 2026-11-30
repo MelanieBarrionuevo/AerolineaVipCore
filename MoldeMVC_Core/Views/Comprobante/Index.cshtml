@@ -1,0 +1,90 @@
+﻿@model List<Reserva>
+@{
+    ViewData["Title"] = "Comprobantes";
+    var tiene = ViewData["TieneComprobantes"] as bool? == true;
+    var seleccion = ViewData["Seleccion"] as Reserva;
+    var elegido = ViewData["Comprobante"] as ComprobanteCompra;
+}
+
+@* Pantalla 16 de los wireframes: comprobantes academicos, vista previa y PDF *@
+<h1 class="no-imprimir">Comprobantes</h1>
+
+@if (!tiene)
+{
+    <div class="alert alert-info" role="status">Aún no tiene comprobantes.</div>
+}
+else
+{
+    <form asp-action="Index" method="get" class="row g-2 align-items-start mb-3 no-imprimir" novalidate>
+        <div class="col-6 col-md-3">
+            <label for="desde" class="form-label">Desde (opcional)</label>
+            <input type="date" id="desde" name="desde" class="form-control" value="@ViewData["Desde"]" />
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="hasta" class="form-label">Hasta (opcional)</label>
+            <input type="date" id="hasta" name="hasta" class="form-control" value="@ViewData["Hasta"]"
+                   data-val="true" data-val-noantesde="«Hasta» no puede ser anterior a «Desde»." data-val-noantesde-otro="#desde" />
+            @Html.ValidationMessage("hasta", new { @class = "text-danger d-block small" })
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="tipo" class="form-label">Tipo (opcional)</label>
+            <select id="tipo" name="tipo" asp-items="ViewBag.Tipos" class="form-select">
+                <option value="">Todos</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3 pt-4 mt-2">
+            <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+        </div>
+    </form>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-info" role="status">No hay comprobantes para los filtros seleccionados.</div>
+    }
+    else
+    {
+        <div class="table-responsive no-imprimir mb-4">
+            <table class="table table-hover align-middle bg-white">
+                <thead>
+                    <tr><th>Número</th><th>Tipo</th><th>Fecha</th><th>Reserva</th><th class="text-end">Importe</th><th>Estado</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        foreach (var c in r.CompraDatos!.comprobantes)
+                        {
+                            <tr class="@(elegido?.numero == c.numero ? "table-active" : "")">
+                                <td>@c.numero</td>
+                                <td>@c.TipoTexto</td>
+                                <td>@c.FechaTexto</td>
+                                <td>@r.codigoReserva</td>
+                                <td class="text-end">@(c.MuestraImporte ? r.CompraDatos.ImporteTexto : "—")</td>
+                                <td><span class="badge @Catalogo.ClaseEstado(c.estado)">@c.estado</span></td>
+                                <td class="text-nowrap">
+                                    <a asp-action="Index" asp-route-ver="@c.numero" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]"
+                                       asp-route-tipo="@ViewData["Tipo"]" asp-fragment="vista" class="btn btn-sm btn-outline-primary">Visualizar</a>
+                                    @if (c.MuestraImporte)
+                                    {
+                                        <a asp-action="Pdf" asp-route-id="@c.numero" class="btn btn-sm btn-outline-secondary" data-generando-pdf>Descargar PDF</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@if (seleccion != null && elegido != null)
+{
+    <section id="vista" aria-label="Vista previa">
+        <h2 class="h5 no-imprimir">Vista previa</h2>
+        <partial name="_Vista" model="seleccion" view-data="ViewData" />
+    </section>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

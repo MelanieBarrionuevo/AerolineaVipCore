@@ -1,0 +1,53 @@
+﻿@{
+    ViewData["Title"] = "Administración";
+    var esSuper = ViewData["EsSuper"] as bool? == true;
+    var permisos = ViewData["Permisos"] as HashSet<string> ?? new HashSet<string>();
+    Func<string, bool> ve = modulo => esSuper || permisos.Contains(modulo + "." + AccionesPermiso.Ver);
+
+    // Accesos de las pantallas 18 a 21 (titulo, pantalla y enlaces que el rol puede abrir)
+    var accesos = new List<(string Titulo, int Pantalla, List<(string Texto, string Controlador, string Accion)> Enlaces)>
+    {
+        ("Administrar vuelos e itinerarios", 18, new[] {
+            (ModulosSistema.Vuelos, "Vuelos", "Vuelo"), (ModulosSistema.Itinerarios, "Itinerarios", "Itinerario"),
+            (ModulosSistema.Rutas, "Rutas y frecuencias", "Ruta"), (ModulosSistema.Aeropuertos, "Aeropuertos", "Aeropuerto") }
+            .Where(m => ve(m.Item1)).Select(m => (m.Item2, m.Item3, "Index")).ToList()),
+        ("Gestionar aeronaves", 19, new[] { (ModulosSistema.Aeronaves, "Aeronaves", "Aeronave") }
+            .Where(m => ve(m.Item1)).Select(m => (m.Item2, m.Item3, "Index")).ToList()),
+        ("Usuarios, pasajeros y reservas", 20, new[] { ("Usuarios y roles", "Usuario", "Index") }.ToList()
+            .Concat(new[] { (ModulosSistema.Pasajeros, "Pasajeros", "Pasajero"), (ModulosSistema.Reservas, "Reservas", "Reserva"),
+                            (ModulosSistema.Asignaciones, "Asignaciones y check-in", "Asignacion"), (ModulosSistema.Compras, "Compras y pagos", "Compra") }
+                .Where(m => ve(m.Item1)).Select(m => (m.Item2, m.Item3, "Index"))).ToList()),
+        ("Consultas y reportes", 21, new List<(string, string, string)> { ("Abrir consultas", "Admin", "Reportes") })
+    };
+    accesos = accesos.Where(a => a.Enlaces.Count > 0).ToList();
+}
+
+@* Pantalla 17: solo accesos a los modulos. El dashboard (indicadores y graficos) esta excluido de la primera entrega *@
+<h1>Administración</h1>
+
+@if (accesos.Count == 0)
+{
+    <div class="alert alert-info" role="status">No tiene módulos disponibles.</div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var a in accesos)
+        {
+            <div class="col-md-6">
+                <section class="card h-100 shadow-sm acceso-admin" aria-labelledby="acceso-@a.Pantalla">
+                    <div class="card-body">
+                        <h2 id="acceso-@a.Pantalla" class="h5">@a.Titulo</h2>
+                        <p class="text-muted small mb-2">Pantalla @a.Pantalla</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var e in a.Enlaces)
+                            {
+                                <a class="btn btn-outline-primary" asp-controller="@e.Controlador" asp-action="@e.Accion">@e.Texto</a>
+                            }
+                        </div>
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+}

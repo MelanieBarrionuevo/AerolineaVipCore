@@ -1,0 +1,107 @@
+﻿@model List<Reserva>
+@{
+    ViewData["Title"] = "Mis reservas";
+    var pagina = ViewData["Pagina"] as int? ?? 1;
+    var paginas = ViewData["Paginas"] as int? ?? 1;
+    var tieneReservas = ViewData["TieneReservas"] as bool? == true;
+}
+
+@* Pantalla 13 de los wireframes: solo las reservas del usuario autenticado *@
+<h1>Mis reservas</h1>
+
+@if (!tieneReservas)
+{
+    <div class="alert alert-info" role="status">
+        Aún no tiene reservas.
+        <a asp-controller="Busqueda" asp-action="Index" class="alert-link">Buscar vuelos</a>
+    </div>
+}
+else
+{
+    <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3" novalidate>
+        <div class="col-6 col-md-3">
+            <label for="desde" class="form-label">Fecha de viaje desde (opcional)</label>
+            <input type="date" id="desde" name="desde" class="form-control" value="@ViewData["Desde"]" />
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="hasta" class="form-label">Hasta (opcional)</label>
+            <input type="date" id="hasta" name="hasta" class="form-control" value="@ViewData["Hasta"]"
+                   data-val="true" data-val-noantesde="«Hasta» no puede ser anterior a «Desde»." data-val-noantesde-otro="#desde" />
+            @Html.ValidationMessage("hasta", new { @class = "text-danger d-block small" })
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="estado" class="form-label">Estado (opcional)</label>
+            <select id="estado" name="estado" asp-items="ViewBag.Estados" class="form-select">
+                <option value="">Todos</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+        </div>
+    </form>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-info" role="status">No tiene reservas que coincidan con los filtros.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle bg-white">
+                <thead>
+                    <tr><th>Código</th><th>Fecha de viaje</th><th>Ruta</th><th>Pasajeros</th><th>Reserva</th><th>Compra</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td>@r.codigoReserva</td>
+                            <td>@r.FechaViajeTexto</td>
+                            <td>@r.RutaViajeTexto</td>
+                            <td>@r.CantidadPasajeros</td>
+                            <td>
+                                <span class="badge @Catalogo.ClaseEstado(r.estado)">@r.estado</span>
+                                @if (r.estado == "PENDIENTE" && r.fechaExpiracion != null)
+                                {
+                                    <div class="small text-warning-emphasis">Expira el @r.ExpiraTexto</div>
+                                }
+                            </td>
+                            <td><span class="badge @Catalogo.ClaseEstado(r.CompraDatos?.estado)">@(r.CompraDatos?.estado ?? "SIN COMPRA")</span></td>
+                            <td class="text-nowrap">
+                                <a asp-action="Gestionar" asp-route-id="@r._id">Ver detalle</a>
+                                @if (r.estado == "PENDIENTE")
+                                {
+                                    <span> | </span><a asp-action="Pagar" asp-route-id="@r._id">Pagar</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (paginas > 1)
+        {
+            <nav aria-label="Páginas de reservas">
+                <ul class="pagination">
+                    <li class="page-item @(pagina == 1 ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-pagina="@(pagina - 1)" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]" asp-route-estado="@ViewData["Estado"]">« Anterior</a>
+                    </li>
+                    @for (var i = 1; i <= paginas; i++)
+                    {
+                        <li class="page-item @(i == pagina ? "active" : "")" aria-current="@(i == pagina ? "page" : null)">
+                            <a class="page-link" asp-action="Index" asp-route-pagina="@i" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]" asp-route-estado="@ViewData["Estado"]">@i</a>
+                        </li>
+                    }
+                    <li class="page-item @(pagina == paginas ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-pagina="@(pagina + 1)" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]" asp-route-estado="@ViewData["Estado"]">Siguiente »</a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    }
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

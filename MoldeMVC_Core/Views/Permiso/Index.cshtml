@@ -1,0 +1,63 @@
+﻿@model Microsoft.AspNetCore.Identity.IdentityRole
+
+@{
+    ViewData["Title"] = "Configurar Permisos";
+    // Permisos que ya tiene el rol ("Vuelos.Ver", ...)
+    var permisos = ViewBag.Permisos as HashSet<string> ?? new HashSet<string>();
+    var acciones = new[] { AccionesPermiso.Ver, AccionesPermiso.Crear, AccionesPermiso.Actualizar, AccionesPermiso.Eliminar };
+}
+
+<div class="container mt-4">
+    <div class="text-center mb-4">
+        <h2 class="fw-bold">Gestión de Permisos</h2>
+        <p class="text-muted">Configura los accesos a cada colección de la aerolínea</p>
+    </div>
+
+    <form asp-action="Guardar" method="post">
+        <input type="hidden" name="rolId" value="@Model.Id" />
+
+        <div class="card shadow-sm border-0 rounded-4 p-4">
+            <div class="alert alert-light border rounded-3 mb-4 fw-bold text-secondary">
+                Rol: @Model.Name
+            </div>
+
+            <div class="table-responsive">
+                <table class="table align-middle text-center">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-start ps-3">Módulo</th>
+                            <th>&#128065; Ver</th>
+                            <th>+ Crear</th>
+                            <th>&#9998; Actualizar</th>
+                            <th>&#128465; Eliminar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var modulo in ModulosSistema.ObtenerTodos())
+                        {
+                            var nombre = ModulosSistema.ObtenerNombreMostrar(modulo);
+                            <tr>
+                                <td class="text-start ps-3 fw-semibold">@nombre</td>
+                                @foreach (var accion in acciones)
+                                {
+                                    var permiso = ModulosSistema.Permiso(modulo, accion);
+                                    <td>
+                                        <div class="form-check form-switch d-inline-block">
+                                            <input class="form-check-input" type="checkbox" name="permisos" value="@permiso"
+                                                   checked="@permisos.Contains(permiso)" aria-label="@accion @nombre" />
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-between mt-4">
+                <a asp-action="Listar" class="btn btn-outline-secondary rounded-pill px-4">Volver</a>
+                <button type="submit" class="btn btn-success rounded-pill px-4">Guardar Cambios</button>
+            </div>
+        </div>
+    </form>
+</div>

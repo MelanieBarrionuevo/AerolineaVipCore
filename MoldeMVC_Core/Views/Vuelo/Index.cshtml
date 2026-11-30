@@ -1,0 +1,59 @@
+﻿@model IEnumerable<Vuelo>
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeCrear = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Vuelos, AccionesPermiso.Crear);
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Vuelos, AccionesPermiso.Actualizar);
+    var puedeEliminar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Vuelos, AccionesPermiso.Eliminar);
+}
+
+@{
+    ViewData["Title"] = "Vuelos";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1>Vuelos</h1>
+    @if (puedeCrear)
+    {
+        <a asp-action="Create" class="btn btn-primary">Programar vuelo</a>
+    }
+</div>
+
+<table class="table table-hover align-middle">
+    <thead>
+        <tr>
+            <th>Fecha</th>
+            <th>Ruta</th>
+            <th>Horario</th>
+            <th>Aeronave</th>
+            <th>Precio</th>
+            <th>Disponibilidad</th>
+            <th>Estado</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var item in Model) {
+        <tr>
+            <td>@item.FechaTexto</td>
+            <td>@item.RutaTexto</td>
+            <td>@item.HorarioTexto</td>
+            <td>@item.AeronaveTexto</td>
+            <td>@item.PrecioTexto</td>
+            <td><span class="badge @item.ClaseDisponibilidad">@item.DisponibilidadTexto</span></td>
+            <td>@Html.DisplayFor(modelItem => item.estado)</td>
+            <td class="text-nowrap">
+                <a asp-action="Details" asp-route-id="@item._id">Detalle</a>
+                @if (puedeActualizar)
+                {
+                    <span> | </span><a asp-action="Edit" asp-route-id="@item._id">Editar</a>
+                }
+                @if (puedeEliminar)
+                {
+                    <span> | </span><a asp-action="Delete" asp-route-id="@item._id">Eliminar</a>
+                }
+            </td>
+        </tr>
+}
+    </tbody>
+</table>

@@ -1,19 +1,21 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+<!DOCTYPE html>
+<html lang="es">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - MoldeMVC_Core</title>
+    <title>@ViewData["Title"] - Aerolínea VIP</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/aerolinea.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/MoldeMVC_Core.styles.css" asp-append-version="true" />
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light navbar-aerolinea box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">MoldeMVC_Core</a>
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Aerolínea <span>VIP</span></a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
@@ -22,27 +24,101 @@
                     <ul class="navbar-nav flex-grow-1">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">
-                                    Inicio
-                                </a>
-                            </li>
+                            var esSuper = User.IsInRole(RolesSistema.Superusuario);
+                            var esAdmin = User.IsInRole(RolesSistema.Administrador);
+                            // Permisos del usuario (una sola consulta); el Superusuario ve todo
+                            var permisos = esSuper ? new HashSet<string>() : await ServicioPermisos.ObtenerPermisosUsuarioAsync(User);
+                            Func<string, bool> ve = modulo => esSuper || permisos.Contains(modulo + "." + AccionesPermiso.Ver);
+                            var administracion = new[] {
+                                (ModulosSistema.Vuelos, "Vuelo"), (ModulosSistema.Itinerarios, "Itinerario"), (ModulosSistema.Rutas, "Ruta"),
+                                (ModulosSistema.Aeropuertos, "Aeropuerto"), (ModulosSistema.Aeronaves, "Aeronave"), (ModulosSistema.Pasajeros, "Pasajero"),
+                                (ModulosSistema.Catalogos, "Catalogo"), (ModulosSistema.DatosEmisor, "DatosEmisor") }.Where(m => ve(m.Item1)).ToList();
+                            var operacion = new[] {
+                                (ModulosSistema.Reservas, "Reserva"), (ModulosSistema.Asignaciones, "Asignacion"), (ModulosSistema.Compras, "Compra") }.Where(m => ve(m.Item1)).ToList();
 
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">
-                                    Privacidad
-                                </a>
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Inicio</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Busqueda" asp-action="Index">Vuelos</a>
+                            </li>
+
+                            @* 1. Superusuario: Gestion de Roles, de Permisos y de Usuarios *@
+                            @if (esSuper || esAdmin)
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle text-dark fw-bold" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Seguridad</a>
+                                    <ul class="dropdown-menu">
+                                        @if (esSuper)
+                                        {
+                                            <li><a class="dropdown-item" asp-area="" asp-controller="Rol" asp-action="Index">Gestión de Roles</a></li>
+                                            <li><a class="dropdown-item" asp-area="" asp-controller="Permiso" asp-action="Listar">Gestión de Permisos</a></li>
+                                        }
+                                        @* 2. Superusuario y Administrador: Gestion de Usuarios y roles *@
+                                        <li><a class="dropdown-item" asp-area="" asp-controller="Usuario" asp-action="Index">Gestión de Usuarios y roles</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @* 3. Modulos que el usuario puede ver segun los permisos de su rol *@
+                            @if (administracion.Any())
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle text-dark" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Administración</a>
+                                    <ul class="dropdown-menu">
+                                        @foreach (var m in administracion)
+                                        {
+                                            <li><a class="dropdown-item" asp-area="" asp-controller="@m.Item2" asp-action="Index">@ModulosSistema.ObtenerNombreMostrar(m.Item1)</a></li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+                            @if (operacion.Any())
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle text-dark" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Operación</a>
+                                    <ul class="dropdown-menu">
+                                        @foreach (var m in operacion)
+                                        {
+                                            <li><a class="dropdown-item" asp-area="" asp-controller="@m.Item2" asp-action="Index">@ModulosSistema.ObtenerNombreMostrar(m.Item1)</a></li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+
+                            @* Pantalla 17: panel de accesos para los roles administrativos *@
+                            @if (esSuper || esAdmin)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Index">Panel</a>
+                                </li>
+                            }
+                            @* Menu «Mi cuenta» de los wireframes: pantallas 13, 15 y 16 *@
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle text-dark" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Mi cuenta</a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="MiReserva" asp-action="Index">Mis reservas</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="CheckIn" asp-action="Index">Check-in</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="Comprobante" asp-action="Index">Comprobantes</a></li>
+                                </ul>
                             </li>
                         }
                         else
                         {
+                            @* Sin autenticacion: unicamente Home, About y Contact *@
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Login">
-                                    No autorizado. Iniciar Sesión
-                                </a>
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Busqueda" asp-action="Index">Vuelos</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="About">About</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Contact">Contact</a>
                             </li>
                         }
-
                     </ul>
                     <partial name="_LoginPartial" />
                 </div>
@@ -51,18 +127,34 @@
     </header>
     <div class="container">
         <main role="main" class="pb-3">
+
+            @if (TempData["Mensaje"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @TempData["Mensaje"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @TempData["Error"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+            }
             @RenderBody()
         </main>
     </div>
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - MoldeMVC_Core - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; 2026 - Aerolínea VIP - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/aerolinea.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

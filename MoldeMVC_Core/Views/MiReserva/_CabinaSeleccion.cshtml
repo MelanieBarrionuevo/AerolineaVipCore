@@ -1,0 +1,39 @@
+﻿@model Vuelo
+@{
+    // Plano del Phenom 300E con asientos que se pueden elegir (pantalla 8).
+    // Verde = boton activo; morado y rojo = boton deshabilitado (no seleccionables).
+    var tramo = ViewData["Tramo"] as int? ?? 1;
+    var porCodigo = Model.Asientos.GroupBy(a => a.Codigo).ToDictionary(g => g.Key, g => g.First());
+    var columnas = new Dictionary<int, string> { [1] = "pos-c2", [2] = "pos-c3", [3] = "pos-c5", [4] = "pos-c6" };
+}
+
+<div class="cabina-contenedor mb-2">
+    <div class="cabina" role="group" aria-label="Asientos del vuelo @Model.Codigo">
+        <div class="cabina-mando pos-c1">◀ Proa<br />Cabina de mando</div>
+        @foreach (var lado in new[] { "D", "I" })
+        {
+            var fila = lado == "D" ? "pos-f1" : "pos-f3";
+            for (var n = 1; n <= 4; n++)
+            {
+                var codigo = n + lado;
+                if (porCodigo.TryGetValue(codigo, out var asiento))
+                {
+                    <button type="button" class="cabina-asiento @asiento.ClaseEstado @columnas[n] @fila"
+                            data-tramo="@tramo" data-numero="@asiento.Numero" data-codigo="@asiento.Codigo"
+                            aria-pressed="false" disabled="@asiento.Ocupado" aria-disabled="@(asiento.Ocupado ? "true" : "false")"
+                            title="@asiento.Ubicacion">
+                        <strong>@asiento.Codigo</strong>
+                        <span class="estado-asiento">@asiento.EstadoTexto</span>
+                    </button>
+                }
+                else if (codigo == "1I")
+                {
+                    <div class="cabina-puerta @columnas[n] @fila">Puerta de acceso</div>
+                }
+            }
+            <div class="cabina-mesa pos-c4 @fila">Mesa</div>
+        }
+        <div class="cabina-pasillo pos-f2">PASILLO</div>
+        <div class="cabina-servicio pos-c7">Baño<br />Equipaje</div>
+    </div>
+</div>

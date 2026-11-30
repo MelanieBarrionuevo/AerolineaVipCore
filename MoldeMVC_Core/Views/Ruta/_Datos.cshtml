@@ -1,0 +1,31 @@
+﻿@model Ruta
+
+<dl class="row">
+    <dt class="col-sm-3">Ruta</dt>
+    <dd class="col-sm-9">@Model.Codigo</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.origen)</dt>
+    <dd class="col-sm-9">@Model.origen.nombre (@Model.origen.localidad)</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.destino)</dt>
+    <dd class="col-sm-9">@Model.destino.nombre (@Model.destino.localidad)</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.tarifaReferencial)</dt>
+    <dd class="col-sm-9">@Model.TarifaTexto</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.activa)</dt>
+    <dd class="col-sm-9">@Model.EstadoTexto</dd>
+</dl>
+
+<h5>Frecuencias</h5>
+<table class="table table-sm w-auto">
+    <thead>
+        <tr><th>Día</th><th>Horario</th><th>Activa</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var f in Model.frecuencias.OrderBy(f => f.diaSemana).ThenBy(f => f.horaSalida))
+    {
+        <tr>
+            <td>@f.DiaTexto</td>
+            <td>@f.HorarioTexto</td>
+            <td>@(f.activa ? "Sí" : "No")</td>
+        </tr>
+    }
+    </tbody>
+</table>

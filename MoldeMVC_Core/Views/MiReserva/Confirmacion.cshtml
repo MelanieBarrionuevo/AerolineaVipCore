@@ -1,0 +1,97 @@
+﻿@model Reserva
+@{
+    ViewData["Title"] = "Confirmación";
+    var compra = Model.CompraDatos;
+    var pago = compra?.UltimoPago;
+    var confirmacion = compra?.comprobantes.FirstOrDefault(c => c.tipo == "CONFIRMACION" && c.estado == "EMITIDO");
+}
+
+@* Pantalla 12 de los wireframes: confirmacion de compra o reserva (solo datos guardados) *@
+<h1>Reserva @Model.codigoReserva</h1>
+
+@if (compra?.estado == "PAGADA")
+{
+    <div class="alert alert-success" role="status">Compra @Model.codigoReserva pagada. Pago simulado aprobado @pago?.codigoOperacion.</div>
+}
+else if (pago?.estado == "RECHAZADO" && Model.estado == "PENDIENTE")
+{
+    <div class="alert alert-danger" role="status">El pago simulado fue rechazado. La reserva sigue pendiente.</div>
+}
+else if (Model.estado == "PENDIENTE")
+{
+    <div class="alert alert-info" role="status">
+        Reserva registrada. La compra continúa pendiente de pago.
+        La reserva expira el @Model.ExpiraTexto.
+    </div>
+}
+
+@* Tres estados separados: reserva, compra y pago simulado (A5: texto y color) *@
+<div class="row g-3 mb-3 estados-operacion">
+    <div class="col-12 col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="small text-muted">Reserva</div>
+                <span class="badge @Catalogo.ClaseEstado(Model.estado)">@Model.estado</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="small text-muted">Compra</div>
+                <span class="badge @Catalogo.ClaseEstado(compra?.estado)">@(compra?.estado ?? "SIN COMPRA")</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="small text-muted">Pago simulado</div>
+                <span class="badge @Catalogo.ClaseEstado(pago?.estado)">@(pago?.estado ?? "SIN PAGO")</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5">Detalle</h2>
+<div class="table-responsive">
+    <table class="table table-sm bg-white">
+        <thead><tr><th>Tramo</th><th>Ruta</th><th>Fecha</th><th>Horario</th><th>Pasajero</th><th>Asiento</th><th>Estado</th></tr></thead>
+        <tbody>
+            @foreach (var a in Model.Asignaciones)
+            {
+                <tr>
+                    <td>@(Model.VuelosReserva.FindIndex(v => v._id == a.vueloId) + 1)</td>
+                    <td>@a.Vuelo?.ruta.origen.localidad → @a.Vuelo?.ruta.destino.localidad</td>
+                    <td>@a.Vuelo?.FechaTexto</td>
+                    <td>@a.Vuelo?.HorarioTexto</td>
+                    <td>@a.PasajeroTexto</td>
+                    <td>@a.AsientoTexto</td>
+                    <td><span class="badge @Catalogo.ClaseEstado(a.estado)">@a.estado</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<dl class="row">
+    <dt class="col-sm-3">Total</dt>
+    <dd class="col-sm-9">@(compra?.ImporteTexto ?? Model.TotalTexto)</dd>
+    @if (pago != null)
+    {
+        <dt class="col-sm-3">Método</dt>
+        <dd class="col-sm-9">@pago.metodoPago.Replace("_", " ").ToLower() · @pago.marcaTarjeta **** @pago.ultimosCuatroDigitos</dd>
+    }
+</dl>
+
+<div class="d-flex flex-wrap gap-2">
+    <a asp-action="Gestionar" asp-route-id="@Model._id" class="btn btn-outline-primary">Ver reserva</a>
+    @if (Model.estado == "PENDIENTE")
+    {
+        <a asp-action="Pagar" asp-route-id="@Model._id" class="btn btn-primary">@(pago?.estado == "RECHAZADO" ? "Reintentar pago" : "Pagar")</a>
+    }
+    @if (confirmacion != null)
+    {
+        <a asp-controller="Comprobante" asp-action="Index" asp-route-ver="@confirmacion.numero" asp-fragment="vista" class="btn btn-outline-primary">Consultar comprobante</a>
+    }
+    <a asp-controller="Home" asp-action="Index" class="btn btn-link">Volver al inicio</a>
+</div>

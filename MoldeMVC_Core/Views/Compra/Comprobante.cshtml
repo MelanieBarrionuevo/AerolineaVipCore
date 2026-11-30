@@ -1,0 +1,46 @@
+﻿@model Compra
+
+@{
+    var comprobante = (ComprobanteCompra)ViewBag.Comprobante;
+    var emisor = ViewBag.Emisor as DatosEmisor;
+    ViewData["Title"] = "Comprobante " + comprobante.numero;
+}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between flex-wrap gap-2">
+            <div>
+                <h4 class="mb-0">@(emisor?.nombreComercial ?? "Aerolínea VIP")</h4>
+                @if (emisor != null)
+                {
+                    <div class="text-muted small">Identificación: @emisor.identificacion · @emisor.direccion</div>
+                }
+            </div>
+            <div class="text-end">
+                <div class="fw-bold">@comprobante.tipo</div>
+                <div>N.º @comprobante.numero</div>
+                <span class="badge @Catalogo.ClaseEstado(comprobante.estado)">@comprobante.estado</span>
+            </div>
+        </div>
+        <hr />
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Fecha de emisión</dt>
+            <dd class="col-sm-9">@comprobante.fechaEmision.ToString("dd/MM/yyyy HH:mm")</dd>
+            <dt class="col-sm-3">Reserva</dt>
+            <dd class="col-sm-9">@Model.ReservaTexto</dd>
+            <dt class="col-sm-3">Importe</dt>
+            <dd class="col-sm-9">@Model.ImporteTexto</dd>
+            <dt class="col-sm-3">Estado de la compra</dt>
+            <dd class="col-sm-9">@Model.estado</dd>
+        </dl>
+        @if (emisor != null)
+        {
+            <p class="small text-muted mt-3 mb-0">@emisor.leyendaComprobante</p>
+        }
+    </div>
+</div>
+
+<div>
+    <button type="button" class="btn btn-outline-primary"  data-imprimir >Imprimir o guardar en PDF</button>
+    <a asp-action="Details" asp-route-id="@Model._id" class="btn btn-outline-secondary">Volver a la compra</a>
+</div>

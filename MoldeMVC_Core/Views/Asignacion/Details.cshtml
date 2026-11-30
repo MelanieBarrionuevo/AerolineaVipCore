@@ -1,0 +1,44 @@
+﻿@model Asignacion
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Asignaciones, AccionesPermiso.Actualizar);
+}
+
+@{
+    ViewData["Title"] = "Detalle de la asignación";
+}
+
+<h1>Detalle de la asignación</h1>
+<hr />
+<partial name="_Datos" model="Model" />
+
+<h5>Check-in (pantalla 15)</h5>
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (!puedeActualizar)
+    {
+        <span class="text-muted">No tiene permiso para registrar el check-in.</span>
+    }
+    else if (!Model.TieneCheckIn)
+    {
+        <form asp-action="CheckIn" asp-route-id="@Model._id" method="post">
+            <button type="submit" class="btn btn-success">Registrar check-in</button>
+        </form>
+    }
+    else
+    {
+        <form asp-action="AnularCheckIn" asp-route-id="@Model._id" method="post">
+            <button type="submit" class="btn btn-outline-danger">Anular check-in</button>
+        </form>
+    }
+</div>
+<p class="text-muted small">Solo pasajeros con asiento confirmado (reserva pagada), en vuelos no cancelados (RF-035).</p>
+
+<div>
+    @if (puedeActualizar)
+    {
+        <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Editar</a>
+    }
+    <a asp-controller="Reserva" asp-action="Details" asp-route-id="@Model.reservaId" class="btn btn-outline-secondary">Ver reserva</a>
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
+</div>

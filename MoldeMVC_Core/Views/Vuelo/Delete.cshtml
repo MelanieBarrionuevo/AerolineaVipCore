@@ -1,0 +1,28 @@
+﻿@model Vuelo
+
+@{
+    ViewData["Title"] = "Eliminar vuelo";
+}
+
+<h1>Eliminar vuelo</h1>
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-danger">@ViewBag.Error</div>
+}
+else if (ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-warning">¿Seguro que desea eliminar este registro? Esta acción no se puede deshacer.</div>
+}
+
+<partial name="_Datos" model="Model" />
+
+<form asp-action="Delete" method="post">
+    <input type="hidden" asp-for="_id" />
+    @if (ViewBag.Error == null && ViewData.ModelState.IsValid)
+    {
+        <button type="submit" class="btn btn-danger">Eliminar</button>
+    }
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
+</form>

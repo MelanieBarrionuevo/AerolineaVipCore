@@ -1,0 +1,20 @@
+﻿@model Asignacion
+
+<dl class="row">
+    <dt class="col-sm-3">Reserva</dt>
+    <dd class="col-sm-9"><a asp-controller="Reserva" asp-action="Details" asp-route-id="@Model.reservaId">@Model.ReservaTexto</a></dd>
+    <dt class="col-sm-3">Vuelo</dt>
+    <dd class="col-sm-9"><a asp-controller="Vuelo" asp-action="Details" asp-route-id="@Model.vueloId">@Model.VueloTexto</a></dd>
+    <dt class="col-sm-3">Pasajero</dt>
+    <dd class="col-sm-9"><a asp-controller="Pasajero" asp-action="Details" asp-route-id="@Model.pasajeroId">@Model.PasajeroTexto</a></dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.numeroAsiento)</dt>
+    <dd class="col-sm-9">@Model.numeroAsiento</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.importeTramo)</dt>
+    <dd class="col-sm-9">@Model.ImporteTexto</dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.estado)</dt>
+    <dd class="col-sm-9"><span class="badge @Catalogo.ClaseEstado(Model.estado)">@Model.estado</span></dd>
+    <dt class="col-sm-3">@Html.DisplayNameFor(m => m.fechaAsignacion)</dt>
+    <dd class="col-sm-9">@Model.FechaTexto</dd>
+    <dt class="col-sm-3">Check-in</dt>
+    <dd class="col-sm-9">@Model.CheckInTexto</dd>
+</dl>

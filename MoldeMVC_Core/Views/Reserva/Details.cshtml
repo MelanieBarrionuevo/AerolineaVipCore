@@ -1,0 +1,79 @@
+﻿@model Reserva
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Reservas, AccionesPermiso.Actualizar);
+    var puedeAsignar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Asignaciones, AccionesPermiso.Crear);
+    var puedeComprar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Compras, AccionesPermiso.Crear);
+}
+
+@{
+    ViewData["Title"] = "Detalle de la reserva";
+}
+
+<h1>Reserva @Model.codigoReserva</h1>
+<hr />
+<partial name="_Datos" model="Model" />
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h5>Pasajeros, vuelos y asientos</h5>
+    @if (puedeAsignar && Model.estado == "PENDIENTE")
+    {
+        <a asp-controller="Asignacion" asp-action="Create" asp-route-reservaId="@Model._id" class="btn btn-sm btn-primary">Asignar asiento</a>
+    }
+</div>
+@if (Model.Asignaciones.Count == 0)
+{
+    <p class="text-muted">La reserva aún no tiene asientos.</p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead>
+            <tr><th>Vuelo</th><th>Asiento</th><th>Pasajero</th><th class="text-end">Importe</th><th>Estado</th><th>Check-in</th><th></th></tr>
+        </thead>
+        <tbody>
+        @foreach (var a in Model.Asignaciones)
+        {
+            <tr>
+                <td>@a.VueloTexto</td>
+                <td>@a.numeroAsiento</td>
+                <td>@a.PasajeroTexto</td>
+                <td class="text-end">@a.ImporteTexto</td>
+                <td><span class="badge @Catalogo.ClaseEstado(a.estado)">@a.estado</span></td>
+                <td>@a.CheckInTexto</td>
+                <td class="text-nowrap"><a asp-controller="Asignacion" asp-action="Details" asp-route-id="@a._id">Detalle</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<h5>Compra</h5>
+@if (Model.CompraDatos == null)
+{
+    @if (puedeComprar && Model.estado == "PENDIENTE" && Model.Asignaciones.Count > 0)
+    {
+        <a asp-controller="Compra" asp-action="Create" asp-route-reservaId="@Model._id" class="btn btn-sm btn-success">Comprar esta reserva</a>
+    }
+    else
+    {
+        <p class="text-muted">Sin compra.</p>
+    }
+}
+else
+{
+    <p>
+        <a asp-controller="Compra" asp-action="Details" asp-route-id="@Model.CompraDatos._id">Ver compra</a>
+        · @Model.CompraDatos.ImporteTexto
+        · <span class="badge @Catalogo.ClaseEstado(Model.CompraDatos.estado)">@Model.CompraDatos.estado</span>
+    </p>
+}
+
+<div class="mt-3">
+    @if (puedeActualizar)
+    {
+        <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Cambiar estado / cancelar</a>
+    }
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
+</div>

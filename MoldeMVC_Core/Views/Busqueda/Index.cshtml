@@ -1,0 +1,59 @@
+﻿@{
+    ViewData["Title"] = "Buscar vuelos";
+    ViewData["ConLimpiar"] = true;
+    var destinos = ViewBag.DestinosConDias as List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)>
+                   ?? new List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)>();
+    var origen = ViewBag.OrigenElegido as Aeropuerto;
+}
+
+@* Pantalla 5 de los wireframes: busqueda de vuelos con el panel de dias de operacion *@
+<h1>Buscar vuelos</h1>
+
+@if (TempData["Info"] != null)
+{
+    <div class="alert alert-info" role="status">@TempData["Info"]</div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <partial name="_FormularioBusqueda" />
+            </div>
+        </div>
+    </div>
+    <aside class="col-lg-4" aria-labelledby="tituloDias">
+        <h2 id="tituloDias" class="h5">Días de operación@(origen == null ? "" : " desde " + origen.localidad)</h2>
+        @if (destinos.Count == 0)
+        {
+            <p class="text-muted">No hay destinos disponibles desde este origen.</p>
+        }
+        else
+        {
+            <table class="table table-sm bg-white">
+                <thead>
+                    <tr><th>Ruta</th><th>Días</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in destinos)
+                    {
+                        <tr>
+                            <td>
+                                @origen?.localidad – @d.Destino.localidad
+                                @if (d.Escala != null)
+                                {
+                                    <div class="small text-muted">escala en @d.Escala.localidad</div>
+                                }
+                            </td>
+                            <td>@Ruta.DiasTextoDe(d.Dias)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </aside>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

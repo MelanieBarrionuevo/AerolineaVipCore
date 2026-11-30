@@ -1,0 +1,44 @@
+﻿@model List<AsientoVuelo>
+@{
+    // Distribucion del Embraer Phenom 300E (wireframes, seccion 6): proa a la izquierda,
+    // lado derecho (D) arriba, lado izquierdo (I) abajo, puerta en la fila 1 del lado I.
+    var porCodigo = Model.GroupBy(a => a.Codigo).ToDictionary(g => g.Key, g => g.First());
+    var columnas = new Dictionary<int, string> { [1] = "pos-c2", [2] = "pos-c3", [3] = "pos-c5", [4] = "pos-c6" };
+}
+
+<div class="cabina-contenedor mb-2">
+    <div class="cabina" role="group" aria-label="Plano de asientos del Embraer Phenom 300E">
+        <div class="cabina-mando pos-c1">◀ Proa<br />Cabina de mando</div>
+
+        @foreach (var lado in new[] { "D", "I" })
+        {
+            var fila = lado == "D" ? "pos-f1" : "pos-f3";
+            for (var n = 1; n <= 4; n++)
+            {
+                var codigo = n + lado;
+                if (porCodigo.TryGetValue(codigo, out var asiento))
+                {
+                    <div class="cabina-asiento @asiento.ClaseEstado @columnas[n] @fila" title="@asiento.Ubicacion">
+                        <strong>@asiento.Codigo</strong>
+                        <span>@asiento.EstadoTexto</span>
+                    </div>
+                }
+                else if (codigo == "1I")
+                {
+                    <div class="cabina-puerta @columnas[n] @fila">Puerta de acceso</div>
+                }
+            }
+            <div class="cabina-mesa pos-c4 @fila">Mesa</div>
+        }
+
+        <div class="cabina-pasillo pos-f2">PASILLO</div>
+        <div class="cabina-servicio pos-c7">Baño<br />Equipaje</div>
+    </div>
+</div>
+
+@* A5: la leyenda escribe el estado ademas del color *@
+<p class="leyenda-asientos small">
+    <span class="badge asiento-disponible">Verde · Disponible</span>
+    <span class="badge asiento-reservado">Morado · Reservado (pendiente de pago)</span>
+    <span class="badge asiento-ocupado">Rojo · Ocupado (compra pagada)</span>
+</p>

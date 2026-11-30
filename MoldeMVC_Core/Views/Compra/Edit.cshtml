@@ -1,0 +1,18 @@
+﻿@model Compra
+
+@{
+    ViewData["Title"] = "Cambiar estado de la compra";
+}
+
+<h1>Cambiar estado de la compra</h1>
+<hr />
+<partial name="_Datos" model="Model" />
+
+<form asp-action="Edit" method="post">
+    <input type="hidden" asp-for="_id" />
+    <partial name="_Formulario" model="Model" />
+    <div class="mt-3">
+        <button type="submit" class="btn btn-primary">Guardar</button>
+        <a asp-action="Details" asp-route-id="@Model._id" class="btn btn-outline-secondary">Regresar</a>
+    </div>
+</form>

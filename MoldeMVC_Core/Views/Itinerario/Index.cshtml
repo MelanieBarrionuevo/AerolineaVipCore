@@ -1,0 +1,55 @@
+﻿@model IEnumerable<Itinerario>
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeCrear = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Itinerarios, AccionesPermiso.Crear);
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Itinerarios, AccionesPermiso.Actualizar);
+    var puedeEliminar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Itinerarios, AccionesPermiso.Eliminar);
+}
+
+@{
+    ViewData["Title"] = "Itinerarios";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1>Itinerarios</h1>
+    @if (puedeCrear)
+    {
+        <a asp-action="Create" class="btn btn-primary">Nuevo itinerario</a>
+    }
+</div>
+
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead>
+        <tr>
+            <th>@Html.DisplayNameFor(m => m.referencia)</th>
+            <th>@Html.DisplayNameFor(m => m.nombre)</th>
+            <th>Tramos</th>
+            <th>@Html.DisplayNameFor(m => m.estado)</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var item in Model) {
+        <tr>
+            <td><strong>@item.referencia</strong></td>
+            <td>@item.nombre</td>
+            <td>@item.TramosTexto</td>
+            <td><span class="badge @Catalogo.ClaseEstado(item.estado)">@item.estado</span></td>
+            <td class="text-nowrap">
+                <a asp-action="Details" asp-route-id="@item._id">Detalle</a>
+                @if (puedeActualizar)
+                {
+                    <span> | </span><a asp-action="Edit" asp-route-id="@item._id">Editar</a>
+                }
+                @if (puedeEliminar)
+                {
+                    <span> | </span><a asp-action="Delete" asp-route-id="@item._id">Eliminar</a>
+                }
+            </td>
+        </tr>
+}
+    </tbody>
+</table>
+</div>

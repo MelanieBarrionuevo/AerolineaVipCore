@@ -1,0 +1,74 @@
+﻿@model List<Pasajero>
+@{
+    ViewData["Title"] = "Datos de los pasajeros";
+    var seleccion = ViewData["Seleccion"] as Reserva ?? new Reserva();
+}
+
+@* Pantalla 9 de los wireframes: datos de cada persona que viaja (validados con Partial_Pasajero) *@
+<partial name="_Pasos" model="2" />
+<h1>Datos de los pasajeros</h1>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <form asp-action="Pasajeros" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+            @for (var i = 0; i < Model.Count; i++)
+            {
+                var asientos = string.Join(", ", seleccion.Asignaciones.Where(a => a.pasajeroId == (i + 1).ToString()).Select(a => a.AsientoTexto));
+                <fieldset class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <legend class="h5">Pasajero @(i + 1) · Asiento @asientos</legend>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="@Model[i].tipoDocumento.codigo" class="form-label"></label>
+                                <select asp-for="@Model[i].tipoDocumento.codigo" asp-items="ViewBag.TiposDocumento" class="form-select"></select>
+                                <span asp-validation-for="@Model[i].tipoDocumento.codigo" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="@Model[i].numeroDocumento" class="form-label"></label>
+                                <input asp-for="@Model[i].numeroDocumento" class="form-control" placeholder="Cédula: 10 dígitos" />
+                                <span asp-validation-for="@Model[i].numeroDocumento" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="@Model[i].nombres" class="form-label"></label>
+                                <input asp-for="@Model[i].nombres" class="form-control" />
+                                <span asp-validation-for="@Model[i].nombres" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="@Model[i].apellidos" class="form-label"></label>
+                                <input asp-for="@Model[i].apellidos" class="form-control" />
+                                <span asp-validation-for="@Model[i].apellidos" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-4">
+                                <label asp-for="@Model[i].fechaNacimiento" class="form-label">Fecha de nacimiento (opcional)</label>
+                                <input asp-for="@Model[i].fechaNacimiento" type="date" class="form-control" />
+                                <span asp-validation-for="@Model[i].fechaNacimiento" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-4">
+                                <label asp-for="@Model[i].correo" class="form-label">Correo (opcional)</label>
+                                <input asp-for="@Model[i].correo" class="form-control" placeholder="correo@ejemplo.com" />
+                                <span asp-validation-for="@Model[i].correo" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-4">
+                                <label asp-for="@Model[i].telefono" class="form-label">Teléfono (opcional)</label>
+                                <input asp-for="@Model[i].telefono" class="form-control" placeholder="0990000000" />
+                                <span asp-validation-for="@Model[i].telefono" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+            }
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" name="accion" value="continuar" class="btn btn-primary" data-texto-cargando="Guardando…">Continuar</button>
+                <button type="submit" name="accion" value="regresar" class="btn btn-outline-secondary" formnovalidate>Regresar a asientos</button>
+            </div>
+        </form>
+    </div>
+    <div class="col-lg-4">
+        <partial name="_ResumenSeleccion" />
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

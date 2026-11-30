@@ -1,0 +1,59 @@
+﻿@model IEnumerable<Compra>
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeCrear = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Compras, AccionesPermiso.Crear);
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Compras, AccionesPermiso.Actualizar);
+    var puedeEliminar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Compras, AccionesPermiso.Eliminar);
+}
+
+@{
+    ViewData["Title"] = "Compras";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1>Compras</h1>
+    @if (puedeCrear)
+    {
+        <a asp-action="Create" class="btn btn-primary">Nueva compra</a>
+    }
+</div>
+
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead>
+        <tr>
+            <th>Reserva</th>
+            <th>@Html.DisplayNameFor(m => m.fechaCompra)</th>
+            <th class="text-end">@Html.DisplayNameFor(m => m.importe)</th>
+            <th>Pagos</th>
+            <th>Comprobantes</th>
+            <th>@Html.DisplayNameFor(m => m.estado)</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var item in Model) {
+        <tr>
+            <td><a asp-controller="Reserva" asp-action="Details" asp-route-id="@item.reservaId">@item.ReservaTexto</a></td>
+            <td class="text-nowrap">@item.FechaTexto</td>
+            <td class="text-end">@item.ImporteTexto</td>
+            <td>@item.pagos.Count</td>
+            <td>@item.comprobantes.Count</td>
+            <td><span class="badge @Catalogo.ClaseEstado(item.estado)">@item.estado</span></td>
+            <td class="text-nowrap">
+                <a asp-action="Details" asp-route-id="@item._id">Detalle</a>
+                @if (puedeActualizar)
+                {
+                    <span> | </span><a asp-action="Edit" asp-route-id="@item._id">Estado</a>
+                }
+                @if (puedeEliminar)
+                {
+                    <span> | </span><a asp-action="Delete" asp-route-id="@item._id">Eliminar</a>
+                }
+            </td>
+        </tr>
+}
+    </tbody>
+</table>
+</div>

@@ -1,0 +1,55 @@
+﻿@model Vuelo
+@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
+@{
+    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
+    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Vuelos, AccionesPermiso.Actualizar);
+}
+
+@{
+    ViewData["Title"] = "Detalle del vuelo";
+}
+
+<h1>Detalle del vuelo</h1>
+
+<partial name="_Datos" model="Model" />
+
+<dl class="row">
+    <dt class="col-sm-3">Disponibilidad</dt>
+    <dd class="col-sm-9"><span class="badge @Model.ClaseDisponibilidad">@Model.DisponibilidadTexto</span></dd>
+</dl>
+
+<h5>Asientos (RF-013)</h5>
+@if (Model.Asientos.Count == 0)
+{
+    <p class="text-muted">El vuelo aún no tiene aeronave asignada.</p>
+}
+else
+{
+    <partial name="_Cabina" model="Model.Asientos" />
+}
+<table class="table table-sm w-auto">
+    <thead>
+        <tr>
+            <th>Asiento</th>
+            <th>Ubicación</th>
+            <th>Estado</th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var asiento in Model.Asientos) {
+        <tr>
+            <td>@asiento.Numero · @asiento.Codigo</td>
+            <td>@asiento.Ubicacion</td>
+            <td><span class="badge @asiento.ClaseEstado">@asiento.EstadoTexto</span></td>
+        </tr>
+}
+    </tbody>
+</table>
+
+<div>
+    @if (puedeActualizar)
+    {
+        <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Editar</a>
+    }
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a la lista</a>
+</div>

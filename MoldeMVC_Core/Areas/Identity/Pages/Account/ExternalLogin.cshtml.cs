@@ -164,6 +164,10 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
                     {
                         _logger.LogInformation("User created an account using {Name} provider.", info.LoginProvider);
 
+                        // Quien entra por primera vez con Microsoft queda con el rol Pasajero
+                        await _userManager.AddToRoleAsync(user, MoldeMVC_Core.Models.RolesSistema.Pasajero);
+
+
                         var userId = await _userManager.GetUserIdAsync(user);
                         var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                         code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));

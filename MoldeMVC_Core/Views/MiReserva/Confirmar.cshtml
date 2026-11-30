@@ -1,0 +1,96 @@
+﻿@model List<Pasajero>
+@{
+    ViewData["Title"] = "Confirmar reserva";
+    var vuelos = ViewData["Vuelos"] as List<Vuelo> ?? new List<Vuelo>();
+    var seleccion = ViewData["Seleccion"] as Reserva ?? new Reserva();
+}
+
+@* Pantalla 10 de los wireframes: reserva de pasajes *@
+<partial name="_Pasos" model="3" />
+<h1>Confirme su reserva</h1>
+
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+
+<h2 class="h5">Itinerario</h2>
+<div class="table-responsive">
+    <table class="table table-sm bg-white">
+        <thead><tr><th>Tramo</th><th>Vuelo</th><th>Ruta</th><th>Fecha</th><th>Horario</th></tr></thead>
+        <tbody>
+            @for (var t = 0; t < vuelos.Count; t++)
+            {
+                <tr>
+                    <td>@(t + 1)</td>
+                    <td>@vuelos[t].Codigo</td>
+                    <td>@vuelos[t].ruta.origen.localidad → @vuelos[t].ruta.destino.localidad</td>
+                    <td>@vuelos[t].FechaTexto</td>
+                    <td>@vuelos[t].HorarioTexto</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<h2 class="h5">Pasajeros y asientos</h2>
+<div class="table-responsive">
+    <table class="table table-sm bg-white">
+        <thead>
+            <tr>
+                <th>Pasajero</th>
+                <th>Documento</th>
+                @for (var t = 0; t < vuelos.Count; t++)
+                {
+                    <th>Asiento tramo @(t + 1)</th>
+                }
+                <th class="text-end">Importe</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (var i = 0; i < Model.Count; i++)
+            {
+                var propios = seleccion.Asignaciones.Where(a => a.pasajeroId == (i + 1).ToString()).ToList();
+                <tr>
+                    <td>@Model[i].NombreCompleto</td>
+                    <td>@Model[i].tipoDocumento.descripcion @Model[i].numeroDocumento</td>
+                    @foreach (var v in vuelos)
+                    {
+                        <td>@(propios.FirstOrDefault(a => a.vueloId == v._id)?.AsientoTexto ?? "—")</td>
+                    }
+                    <td class="text-end">@Catalogo.Dinero(propios.Sum(a => a.importeTramo)) USD</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr>
+                <th colspan="@(2 + vuelos.Count)">Total estimado</th>
+                <th class="text-end">@seleccion.TotalTexto</th>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+<p><strong>Estado tras confirmar:</strong> Reserva pendiente de pago (asientos en morado).</p>
+
+<div class="border rounded p-3 mb-3 small text-muted aviso-privacidad" tabindex="0">
+    <strong>Condiciones de la reserva.</strong>
+    La reserva pendiente se conserva @Reserva.HorasRetencion horas (DP-07); si no se paga en ese tiempo expira y
+    los asientos se liberan. La reserva solo queda confirmada con un pago aprobado. Los pagos son simulados
+    con fines académicos. Las condiciones de cancelación y reembolso están pendientes de aprobación (DP-08).
+</div>
+
+<form asp-action="Confirmar" method="post">
+    <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="aceptaCondiciones" name="aceptaCondiciones" value="true"
+               data-val="true" data-val-debemarcar="Debe aceptar las condiciones de la reserva." />
+        <input type="hidden" name="aceptaCondiciones" value="false" />
+        <label class="form-check-label" for="aceptaCondiciones">Acepto las condiciones de la reserva <span class="obligatorio">*</span></label>
+        <div><span class="text-danger field-validation-valid" data-valmsg-for="aceptaCondiciones" data-valmsg-replace="true"></span></div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" name="accion" value="reservar" class="btn btn-outline-primary" data-texto-cargando="Registrando reserva…">Confirmar reserva</button>
+        <button type="submit" name="accion" value="pagar" class="btn btn-primary" data-texto-cargando="Registrando reserva…">Confirmar y pagar</button>
+        <a asp-action="Pasajeros" class="btn btn-link">Volver a modificar</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

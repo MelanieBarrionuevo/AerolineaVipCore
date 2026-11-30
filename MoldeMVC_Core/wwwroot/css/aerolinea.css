@@ -1,0 +1,438 @@
+﻿/* =====================================================================
+   Aerolinea VIP - estilos propios (site.css queda como viene en el molde)
+   Segun los wireframes (11.4): identidad sobria azul oscuro, blanco, gris
+   y dorado; colores OBLIGATORIOS de asientos: verde = disponible,
+   morado = reservado, rojo = ocupado; foco visible y "*" en obligatorios.
+   ===================================================================== */
+
+:root {
+    --av-azul: #0f2c52; /* azul oscuro: encabezados y botones principales */
+    --av-azul-claro: #1f5aa6;
+    --av-dorado: #a9852f; /* dorado: acentos */
+    --av-gris: #5b6b80;
+    --av-gris-claro: #f4f6f9;
+    --av-borde: #dee2e6;
+    /* Semantica obligatoria de asientos (wireframes, 6.2) */
+    --av-disponible: #198754; /* verde */
+    --av-reservado: #6f42c1; /* morado */
+    --av-ocupado: #dc3545; /* rojo */
+}
+
+/* ---------- Identidad general ---------- */
+body {
+    background-color: var(--av-gris-claro);
+}
+
+main h1 {
+    color: var(--av-azul);
+    font-size: 1.75rem;
+}
+
+.navbar-aerolinea {
+    background-color: #fff;
+    border-bottom: 3px solid var(--av-dorado) !important;
+}
+
+    .navbar-aerolinea .navbar-brand {
+        color: var(--av-azul);
+        font-weight: 700;
+        letter-spacing: .02em;
+    }
+
+        .navbar-aerolinea .navbar-brand span {
+            color: var(--av-dorado);
+        }
+
+.btn-primary {
+    --bs-btn-bg: var(--av-azul);
+    --bs-btn-border-color: var(--av-azul);
+    --bs-btn-hover-bg: var(--av-azul-claro);
+    --bs-btn-hover-border-color: var(--av-azul-claro);
+    --bs-btn-active-bg: var(--av-azul-claro);
+    --bs-btn-active-border-color: var(--av-azul-claro);
+}
+
+/* A2: foco visible al navegar con teclado */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+    outline: 3px solid var(--av-dorado);
+    outline-offset: 2px;
+}
+
+/* A1: marca de campo obligatorio (la agrega aerolinea.js a las etiquetas) */
+.obligatorio {
+    color: var(--av-ocupado);
+    font-weight: 700;
+}
+
+/* ---------- Estados (texto + color, A5) ---------- */
+.text-bg-morado {
+    color: #fff !important;
+    background-color: var(--av-reservado) !important;
+}
+
+/* ---------- Asientos del Phenom 300E (pantallas 7 y 8) ---------- */
+.asiento-disponible {
+    color: #fff !important;
+    background-color: var(--av-disponible) !important;
+}
+
+.asiento-reservado {
+    color: #fff !important;
+    background-color: var(--av-reservado) !important;
+}
+
+.asiento-ocupado {
+    color: #fff !important;
+    background-color: var(--av-ocupado) !important;
+}
+
+.cabina {
+    display: grid;
+    grid-template-columns: 90px repeat(5, minmax(64px, 1fr)) 70px;
+    grid-template-rows: auto 28px auto;
+    gap: 8px;
+    max-width: 640px;
+    padding: 12px;
+    border: 2px solid var(--av-azul);
+    border-radius: 60px 12px 12px 60px;
+    background: #fff;
+    font-size: .85rem;
+}
+
+.cabina-mando,
+.cabina-servicio {
+    grid-row: 1 / span 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--av-gris);
+    background: var(--av-gris-claro);
+    border-radius: 8px;
+}
+
+.cabina-pasillo {
+    grid-column: 2 / span 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--av-gris);
+    border-top: 1px dashed var(--av-borde);
+    border-bottom: 1px dashed var(--av-borde);
+    letter-spacing: .3em;
+}
+
+.cabina-asiento,
+.cabina-mesa,
+.cabina-puerta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    border-radius: 8px;
+    text-align: center;
+}
+
+    .cabina-asiento strong {
+        font-size: 1rem;
+    }
+
+.cabina-mesa,
+.cabina-puerta {
+    color: var(--av-gris);
+    border: 1px dashed var(--av-borde);
+}
+
+.leyenda-asientos .badge {
+    margin-right: .25rem;
+}
+
+/* ---------- Clases que reemplazan los estilos en linea ---------- */
+.tarjeta-angosta {
+    max-width: 500px;
+    width: 100%;
+}
+
+.tarjeta-media {
+    max-width: 600px;
+}
+
+.panel-fijo {
+    position: sticky;
+    top: 1rem;
+}
+
+.col-60 {
+    width: 60%;
+}
+
+.col-40 {
+    width: 40%;
+}
+
+.col-orden {
+    width: 90px;
+}
+
+.col-codigo {
+    width: 90px;
+}
+
+.col-fila {
+    width: 80px;
+}
+
+.col-lado {
+    width: 140px;
+}
+
+.fila-separada {
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.tabla-oscura thead {
+    background-color: #212529;
+    color: #fff;
+}
+
+.tabla-oscura th,
+.tabla-oscura td {
+    padding: 12px 16px;
+}
+
+.tabla-oscura tbody tr {
+    border-bottom: 1px solid var(--av-borde);
+}
+
+.badge-rol {
+    font-weight: 500;
+    font-size: .85rem;
+    padding: 5px 10px;
+}
+
+/* Movil: la cabina se desplaza horizontalmente sin romper la pagina */
+@media (max-width: 575.98px) {
+    .cabina-contenedor {
+        overflow-x: auto;
+    }
+
+    .cabina {
+        min-width: 560px;
+    }
+}
+
+/* Posiciones dentro del plano de la cabina (columna y fila de la rejilla) */
+.pos-c1 {
+    grid-column: 1;
+}
+
+.pos-c2 {
+    grid-column: 2;
+}
+
+.pos-c3 {
+    grid-column: 3;
+}
+
+.pos-c4 {
+    grid-column: 4;
+}
+
+.pos-c5 {
+    grid-column: 5;
+}
+
+.pos-c6 {
+    grid-column: 6;
+}
+
+.pos-c7 {
+    grid-column: 7;
+}
+
+.pos-f1 {
+    grid-row: 1;
+}
+
+.pos-f2 {
+    grid-row: 2;
+}
+
+.pos-f3 {
+    grid-row: 3;
+}
+
+/* Aviso de privacidad desplazable (pantalla 3) */
+.aviso-privacidad {
+    max-height: 120px;
+    overflow-y: auto;
+    background: var(--av-gris-claro);
+}
+
+/* ---------- Pagina de inicio (pantalla 1) ---------- */
+.inicio-portada {
+    background: linear-gradient(135deg, var(--av-azul) 0%, #1b4479 100%);
+    color: #fff;
+    border-radius: 12px;
+    padding: 48px 32px 96px;
+    border-bottom: 4px solid var(--av-dorado);
+}
+
+    .inicio-portada h1 {
+        color: #fff;
+        font-size: 2.25rem;
+        margin: 0 0 .25rem;
+    }
+
+.inicio-eyebrow {
+    color: var(--av-dorado);
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    font-size: .8rem;
+    margin-bottom: .5rem;
+}
+
+.inicio-lema {
+    font-size: 1.15rem;
+    opacity: .9;
+    margin: 0;
+}
+
+/* El buscador se monta sobre la portada */
+.inicio-buscador {
+    margin: -64px 16px 0;
+    border-top: 3px solid var(--av-dorado);
+}
+
+.tarjeta-destino {
+    color: var(--av-azul);
+    border-left: 4px solid var(--av-dorado);
+    transition: box-shadow .15s ease;
+}
+
+    .tarjeta-destino:hover,
+    .tarjeta-destino:focus-visible {
+        box-shadow: 0 .25rem .75rem rgba(15, 44, 82, .15);
+    }
+
+.inicio-ventajas h3 {
+    color: var(--av-azul);
+}
+
+/* ---------- Resultados (pantalla 6) ---------- */
+.tarjeta-vuelo {
+    border-left: 4px solid var(--av-azul);
+}
+
+.tarjeta-cancelada {
+    border-left-color: var(--av-gris);
+    opacity: .8;
+}
+
+@media (max-width: 575.98px) {
+    .inicio-portada {
+        padding: 32px 20px 88px;
+    }
+
+        .inicio-portada h1 {
+            font-size: 1.75rem;
+        }
+
+    .inicio-buscador {
+        margin: -64px 0 0;
+    }
+}
+
+/* Espacio fijo para los mensajes de validacion en el buscador y el registro:
+   al corregir un campo el mensaje desaparece sin mover el boton (el clic no se pierde) */
+.formulario-busqueda .field-validation-valid,
+.formulario-busqueda .field-validation-error,
+#registerForm .field-validation-valid,
+#registerForm .field-validation-error {
+    display: block;
+    min-height: 1.25rem;
+    font-size: .875rem;
+}
+
+/* ---------- Recorrido del cliente (pantallas 8 a 14) ---------- */
+.pasos-compra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+    color: var(--av-gris);
+}
+
+    .pasos-compra .numero {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        font-weight: 700;
+        margin-right: 4px;
+    }
+
+    .pasos-compra .actual {
+        color: var(--av-azul);
+        font-weight: 700;
+    }
+
+    .pasos-compra .hecho {
+        color: var(--av-disponible);
+    }
+
+/* Asientos como botones (pantalla 8): minimo 44px para tocar en movil */
+button.cabina-asiento {
+    border: 2px solid transparent;
+    min-height: 56px;
+    min-width: 44px;
+    position: relative;
+}
+
+    button.cabina-asiento:disabled {
+        opacity: 1;
+        cursor: not-allowed;
+    }
+
+/* Su seleccion: borde negro grueso + ✓ (wireframes, 6.2) */
+.asiento-seleccionado,
+.asiento-muestra-seleccion {
+    border: 4px solid #000 !important;
+    color: #fff;
+    background-color: var(--av-disponible);
+}
+
+    .asiento-seleccionado .estado-asiento {
+        display: none;
+    }
+
+.marca-seleccion {
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.marca-tarjeta {
+    min-width: 140px;
+}
+
+.estados-operacion .badge {
+    font-size: .95rem;
+}
+
+@media print {
+    header, footer, .btn, .alert-dismissible, .no-imprimir {
+        display: none !important;
+    }
+}

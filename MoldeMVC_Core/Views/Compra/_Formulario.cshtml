@@ -1,0 +1,32 @@
+﻿@model Compra
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    @if (string.IsNullOrEmpty(Model._id))
+    {
+        <input type="hidden" asp-for="estado" />
+        <div class="col-md-6">
+            <label asp-for="reservaId" class="form-label"></label>
+            <select asp-for="reservaId" asp-items="ViewBag.Reservas" class="form-select" data-recargar="reservaId">
+                <option value="">-- Seleccione --</option>
+            </select>
+            <span asp-validation-for="reservaId" class="text-danger"></span>
+            <div class="form-text">Reservas pendientes de pago que aún no tienen compra.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Importe</label>
+            <input class="form-control" value="@(ViewData["Total"] ?? "Seleccione la reserva")" readonly />
+            <div class="form-text">Suma de los asientos de la reserva.</div>
+        </div>
+    }
+    else
+    {
+        <input type="hidden" asp-for="reservaId" />
+        <div class="col-md-4">
+            <label asp-for="estado" class="form-label">Nuevo estado</label>
+            <select asp-for="estado" asp-items="ViewBag.Estados" class="form-select"></select>
+            <span asp-validation-for="estado" class="text-danger"></span>
+            <div class="form-text">PAGADA solo con un pago aprobado (RT-04). Al anular, el pago aprobado queda REVERSADO.</div>
+        </div>
+    }
+</div>

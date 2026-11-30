@@ -1,0 +1,141 @@
+﻿@model Reserva?
+@{
+    ViewData["Title"] = "Check-in";
+    var soloEstado = (ViewData["Modo"] as string) == "estado";
+    var ahora = ViewData["Ahora"] as DateTime? ?? DateTime.Now;
+    var codigo = ViewData["CodigoReserva"] as string;
+    var documento = ViewData["Documento"] as string;
+    var elegibles = Model?.Asignaciones.Where(a => a.MotivoNoCheckIn(Model, a.Vuelo, ahora) == null).ToList() ?? new List<Asignacion>();
+    var primero = true;
+}
+
+@* Pantalla 15 de los wireframes: localizar la reserva y registrar el check-in (DP-12: abre 48 h y cierra 1 h antes) *@
+<h1>Check-in</h1>
+
+<section class="card shadow-sm mb-4" aria-labelledby="tituloLocalizar">
+    <div class="card-body">
+        <h2 id="tituloLocalizar" class="h5">1. Localizar reserva</h2>
+        <form asp-action="Index" method="get" class="row g-3 align-items-start" novalidate>
+            <div class="col-md-5">
+                <label for="codigoReserva" class="form-label">Código de reserva</label>
+                <input id="codigoReserva" name="codigoReserva" class="form-control text-uppercase" value="@codigo" placeholder="RV00000000" maxlength="10" autocomplete="off"
+                       data-val="true" data-val-required="Ingrese el código de reserva."
+                       data-val-regex="Use el formato RV seguido de 8 dígitos." data-val-regex-pattern="^[Rr][Vv][0-9]{8}$" />
+                @Html.ValidationMessage("codigoReserva", new { @class = "text-danger d-block" })
+            </div>
+            <div class="col-md-5">
+                <label for="documento" class="form-label">Número de documento del pasajero</label>
+                <input id="documento" name="documento" class="form-control" value="@documento" maxlength="20" autocomplete="off"
+                       data-val="true" data-val-required="Ingrese el documento del pasajero."
+                       data-val-length="El documento tiene de 5 a 20 caracteres." data-val-length-min="5" data-val-length-max="20" />
+                @Html.ValidationMessage("documento", new { @class = "text-danger d-block" })
+            </div>
+            <div class="col-md-2 pt-md-4 mt-md-2">
+                <button type="submit" class="btn btn-primary w-100" data-texto-cargando="Buscando reserva…">Iniciar check-in</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+@if (ViewData["Info"] != null)
+{
+    <div class="alert alert-info" role="status">@ViewData["Info"]</div>
+}
+@if (ViewData["Error"] != null)
+{
+    <div class="alert alert-danger" role="alert">@ViewData["Error"]</div>
+}
+
+@if (Model != null)
+{
+    <section class="card shadow-sm" aria-labelledby="tituloPasajeros">
+        <div class="card-body">
+            <h2 id="tituloPasajeros" class="h5">2. Pasajeros · reserva @Model.codigoReserva</h2>
+            <form asp-action="Index" method="post" novalidate>
+                <input type="hidden" name="codigoReserva" value="@Model.codigoReserva" />
+                <input type="hidden" name="documento" value="@documento" />
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                @if (!soloEstado)
+                                {
+                                    <th scope="col"><span class="visually-hidden">Seleccionar</span></th>
+                                }
+                                <th scope="col">Pasajero</th>
+                                <th scope="col">Vuelo</th>
+                                <th scope="col">Ruta</th>
+                                <th scope="col">Salida</th>
+                                <th scope="col">Asiento</th>
+                                <th scope="col">Elegibilidad</th>
+                                <th scope="col">Check-in</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in Model.Asignaciones.Where(a => a.estado == "CONFIRMADA" || a.estado == "PENDIENTE"))
+                            {
+                                var elegible = elegibles.Contains(a);
+                                <tr>
+                                    @if (!soloEstado)
+                                    {
+                                        <td>
+                                            @if (elegible)
+                                            {
+                                                @* Al menos un pasajero: regla "debemarcar" sobre el grupo de casillas *@
+                                                <input type="checkbox" class="form-check-input" name="asignaciones" value="@a._id" id="asig-@a._id"
+                                                       aria-label="Registrar el check-in de @a.PasajeroTexto en @a.Vuelo?.Codigo"
+                                                       data-val="@(primero ? "true" : null)" data-val-debemarcar="@(primero ? "Seleccione al menos un pasajero." : null)" />
+                                                primero = false;
+                                            }
+                                            else
+                                            {
+                                                <span aria-hidden="true">—</span>
+                                            }
+                                        </td>
+                                    }
+                                    <td>@a.PasajeroTexto</td>
+                                    <td>@a.Vuelo?.Codigo</td>
+                                    <td>@a.Vuelo?.ruta.origen.localidad → @a.Vuelo?.ruta.destino.localidad</td>
+                                    <td>@a.Vuelo?.Salida.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@a.AsientoTexto</td>
+                                    <td>
+                                        @{
+                                            var texto = a.ElegibilidadTexto(Model, a.Vuelo, ahora);
+                                        }
+                                        <span class="badge @(texto == "Elegible" || texto == "Check-in completado" ? "text-bg-success" : "text-bg-secondary")">@texto</span>
+                                    </td>
+                                    <td>@(a.checkIn == null ? "—" : a.CheckInTexto)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <span class="text-danger d-block mb-2" data-valmsg-for="asignaciones" data-valmsg-replace="true"></span>
+
+                @if (!soloEstado && elegibles.Count == 0)
+                {
+                    <div class="alert alert-info" role="status">
+                        No hay pasajeros elegibles en este momento. El check-in se habilita @Asignacion.HorasAperturaCheckIn horas antes
+                        de la salida y se cierra @Asignacion.HorasCierreCheckIn hora antes.
+                    </div>
+                }
+                <div class="d-flex flex-wrap gap-2">
+                    @if (!soloEstado && elegibles.Count > 0)
+                    {
+                        <button type="submit" class="btn btn-primary" data-texto-cargando="Registrando check-in…">Confirmar</button>
+                    }
+                    <a class="btn btn-outline-primary" asp-action="Index" asp-route-codigoReserva="@Model.codigoReserva" asp-route-documento="@documento" asp-route-modo="estado">Consultar estado</a>
+                    @if (soloEstado)
+                    {
+                        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-codigoReserva="@Model.codigoReserva" asp-route-documento="@documento">Volver al check-in</a>
+                    }
+                    <a class="btn btn-outline-secondary" asp-controller="Comprobante" asp-action="Index">Ver comprobantes</a>
+                </div>
+            </form>
+        </div>
+    </section>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

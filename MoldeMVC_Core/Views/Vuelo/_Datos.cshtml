@@ -1,0 +1,22 @@
+﻿@model Vuelo
+
+<div>
+    <h4>@Model.RutaTexto</h4>
+    <hr />
+    <dl class="row">
+        <dt class="col-sm-3">Fecha</dt>
+        <dd class="col-sm-9">@Model.DiaTexto @Model.FechaTexto</dd>
+        <dt class="col-sm-3">Horario</dt>
+        <dd class="col-sm-9">@Model.HorarioTexto</dd>
+        <dt class="col-sm-3">Origen</dt>
+        <dd class="col-sm-9">@Model.OrigenTexto</dd>
+        <dt class="col-sm-3">Destino</dt>
+        <dd class="col-sm-9">@Model.DestinoTexto</dd>
+        <dt class="col-sm-3">Estado</dt>
+        <dd class="col-sm-9">@Html.DisplayFor(model => model.estado)</dd>
+        <dt class="col-sm-3">Precio</dt>
+        <dd class="col-sm-9">@Model.PrecioTexto</dd>
+        <dt class="col-sm-3">Aeronave</dt>
+        <dd class="col-sm-9">@Model.AeronaveTexto</dd>
+    </dl>
+</div>

@@ -1,0 +1,14 @@
+﻿@model int
+@* Indicador de pasos del flujo de compra (pantallas 8 a 11) *@
+@{
+    var pasos = new[] { "Asientos", "Pasajeros", "Reserva", "Pago" };
+}
+<ol class="pasos-compra" aria-label="Pasos de la compra">
+    @for (var i = 0; i < pasos.Length; i++)
+    {
+        var n = i + 1;
+        <li class="@(n == Model ? "actual" : n < Model ? "hecho" : "")" aria-current="@(n == Model ? "step" : null)">
+            <span class="numero">@n</span> @pasos[i]
+        </li>
+    }
+</ol>

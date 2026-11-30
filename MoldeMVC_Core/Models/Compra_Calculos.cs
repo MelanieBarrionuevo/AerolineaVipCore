@@ -25,6 +25,34 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string FechaTexto => fechaCompra.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
+        // Ultimo pago registrado (pantalla 12: resultado del pago)
+        [BsonIgnore]
+        public PagoCompra? UltimoPago => pagos.OrderBy(p => p.fechaPago).LastOrDefault();
+
+        // Pago simulado (decision del grupo, documentada): una tarjeta que termina en 0000 se rechaza;
+        // cualquier otra tarjeta valida se aprueba. No se consulta ningun banco.
+        public static string ResultadoSimulado(string numero)
+        {
+            return numero.EndsWith("0000") ? "RECHAZADO" : "APROBADO";
+        }
+
+        // Vencimiento MM/AA: mes 01-12 y no vencido (vence el ultimo dia del mes)
+        public static string? ValidarVencimiento(string? vencimiento, DateTime hoy)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(vencimiento ?? "", "^(0[1-9]|1[0-2])/([0-9]{2})$");
+            if (!m.Success)
+            {
+                return "Ingrese el vencimiento como MM/AA (mes 01 a 12).";
+            }
+            var mes = int.Parse(m.Groups[1].Value);
+            var anio = 2000 + int.Parse(m.Groups[2].Value);
+            if (anio < hoy.Year || (anio == hoy.Year && mes < hoy.Month))
+            {
+                return "La tarjeta está vencida.";
+            }
+            return null;
+        }
+
         // RF-034: una compra tiene un solo pago aprobado
         [BsonIgnore]
         public bool TienePagoAprobado => pagos.Any(p => p.estado == "APROBADO");
@@ -127,6 +155,33 @@ namespace MoldeMVC_Core.Models
                 }
             }
             return false;
+        }
+    }
+
+    // ======================================================================
+    // Comprobante embebido: CALCULOS para mostrarlo (pantalla 16)
+    // ======================================================================
+    public partial class ComprobanteCompra
+    {
+        [BsonIgnore]
+        public string TipoTexto => TipoTextoDe(tipo);
+
+        [BsonIgnore]
+        public string FechaTexto => fechaEmision.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+        // La confirmacion no lleva importe en la lista (wireframe: «—»)
+        [BsonIgnore]
+        public bool MuestraImporte => tipo != "CONFIRMACION";
+
+        public static string TipoTextoDe(string tipo)
+        {
+            return tipo switch
+            {
+                "CONFIRMACION" => "Confirmación",
+                "FACTURA" => "Comprobante de venta académico",
+                "NOTA_CREDITO" => "Nota de crédito",
+                _ => tipo
+            };
         }
     }
 }

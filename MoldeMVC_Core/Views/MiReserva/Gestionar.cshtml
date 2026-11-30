@@ -1,0 +1,98 @@
+﻿@model Reserva
+@{
+    ViewData["Title"] = "Reserva " + Model.codigoReserva;
+    var motivo = ViewData["MotivoNoCancelar"] as string;
+    var compra = Model.CompraDatos;
+    var vigentes = Model.Asignaciones.Where(a => a.estado == "PENDIENTE" || a.estado == "CONFIRMADA").ToList();
+    var confirmacion = compra?.comprobantes.FirstOrDefault(c => c.tipo == "CONFIRMACION" && c.estado == "EMITIDO");
+}
+
+@* Pantalla 14 de los wireframes: detalle de la reserva y cancelacion *@
+<h1 class="d-flex flex-wrap align-items-center gap-2">
+    Reserva @Model.codigoReserva
+    <span class="badge fs-6 @Catalogo.ClaseEstado(Model.estado)">@Model.estado</span>
+    <span class="badge fs-6 @Catalogo.ClaseEstado(compra?.estado)">Compra @(compra?.estado?.ToLower() ?? "sin registrar")</span>
+</h1>
+
+<div class="table-responsive">
+    <table class="table table-sm bg-white">
+        <thead><tr><th>Tramo</th><th>Vuelo</th><th>Ruta</th><th>Fecha</th><th>Horario</th><th>Pasajero</th><th>Asiento</th><th>Estado</th><th>Check-in</th></tr></thead>
+        <tbody>
+            @foreach (var a in Model.Asignaciones)
+            {
+                <tr>
+                    <td>@(Model.VuelosReserva.FindIndex(v => v._id == a.vueloId) + 1)</td>
+                    <td>@a.Vuelo?.Codigo</td>
+                    <td>@a.Vuelo?.ruta.origen.localidad → @a.Vuelo?.ruta.destino.localidad</td>
+                    <td>@a.Vuelo?.FechaTexto</td>
+                    <td>@a.Vuelo?.HorarioTexto</td>
+                    <td>@a.PasajeroTexto</td>
+                    <td>@a.AsientoTexto</td>
+                    <td><span class="badge @Catalogo.ClaseEstado(a.estado)">@a.estado</span></td>
+                    <td>@(a.TieneCheckIn ? "Completado" : "—")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p><strong>Total:</strong> @(compra?.ImporteTexto ?? Model.TotalTexto)</p>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+    @if (Model.estado == "PENDIENTE")
+    {
+        <a asp-action="Pagar" asp-route-id="@Model._id" class="btn btn-primary">Pagar</a>
+    }
+    @if (confirmacion != null)
+    {
+        <a asp-controller="Comprobante" asp-action="Index" asp-route-ver="@confirmacion.numero" asp-fragment="vista" class="btn btn-outline-primary">Ver comprobante</a>
+    }
+    @if (Model.estado == "CONFIRMADA")
+    {
+        @* Pantalla 15: el check-in de esta reserva (codigo y documento del primer pasajero) *@
+        <a asp-controller="CheckIn" asp-action="Index" asp-route-codigoReserva="@Model.codigoReserva"
+           asp-route-documento="@Model.Asignaciones.FirstOrDefault()?.Pasajero?.numeroDocumento" class="btn btn-outline-primary">Check-in</a>
+    }
+    <a asp-action="Index" class="btn btn-outline-secondary">Regresar</a>
+</div>
+
+<section class="card shadow-sm" aria-labelledby="tituloCancelar">
+    <div class="card-body">
+        <h2 id="tituloCancelar" class="h5">Cancelación</h2>
+        <p class="small text-muted">
+            Condiciones de cancelación y reembolso (DP-08): la cancelación libera los asientos para otros clientes.
+            Una compra pendiente se anula; si la compra ya está pagada, el reembolso queda pendiente de aprobación.
+        </p>
+        @if (motivo != null)
+        {
+            <p class="mb-0" role="status">No se puede cancelar: @motivo</p>
+        }
+        else
+        {
+            <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalCancelar">Solicitar cancelación</button>
+
+            <div class="modal fade" id="modalCancelar" tabindex="-1" aria-labelledby="tituloModalCancelar" aria-hidden="true">
+                <div class="modal-dialog">
+                    <form asp-action="Cancelar" asp-route-id="@Model._id" method="post" class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title h5" id="tituloModalCancelar">Confirmar cancelación</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="alert alert-warning mb-0" role="note">
+                                @{
+                                    var codigos = vigentes.Select(a => a.AsientoTexto).Distinct().ToList();
+                                }
+                                La cancelación liberará @(codigos.Count == 1 ? "el asiento" : "los asientos") @string.Join(", ", codigos).
+                                Esta acción no se puede deshacer.
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-danger" data-texto-cargando="Procesando solicitud…">Confirmar solicitud</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</section>

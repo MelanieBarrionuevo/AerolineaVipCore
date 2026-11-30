@@ -1,43 +1,89 @@
-﻿@model List<Itinerario>
+﻿@model Itinerario
 @{
-    ViewData["Title"] = "Resultados de vuelos";
+    // Una tarjeta por vuelo directo o por itinerario con escala (pantalla 6)
+    var pasajeros = ViewData["Pasajeros"] as int? ?? 1;
+    var motivo = Model.MotivoNoSeleccionable(pasajeros);
+    var idDetalle = "detalle-" + string.Join("-", Model.Vuelos.Select(v => v._id));
+    var origen = ViewData["Origen"] as string;
+    var destino = ViewData["Destino"] as string;
 }
 
-@* Pantalla 6 de los wireframes: resultados de busqueda y horarios *@
-<h1>Resultados de vuelos</h1>
-<p class="d-flex flex-wrap align-items-center gap-2">
-    <span>@ViewData["Resumen"]</span>
-    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-origen="@ViewData["Origen"]" asp-route-destino="@ViewData["Destino"]"
-       asp-route-fecha="@ViewData["Fecha"]" asp-route-pasajeros="@ViewData["Pasajeros"]">Modificar búsqueda</a>
-</p>
+<article class="card shadow-sm tarjeta-vuelo @(Model.Cancelado ? "tarjeta-cancelada" : "")">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div>
+                <h2 class="h5 mb-1">@Model.HorarioTexto · @Model.FranjaTexto · @Model.EscalasTexto</h2>
+                <p class="mb-1 text-muted small">
+                    @string.Join(" + ", Model.Vuelos.Select(v => v.Codigo)) · @Model.nombre
+                </p>
+                <p class="mb-0">
+                    @if (Model.Cancelado)
+                    {
+                        <span class="badge text-bg-secondary">Cancelado</span>
+                    }
+                    else if (Model.Disponibles == 0)
+                    {
+                        <span class="badge asiento-ocupado">Sin asientos disponibles</span>
+                    }
+                    else
+                    {
+                        <span class="badge asiento-disponible">@Model.Disponibles de 7 disponibles</span>
+                        @if (Model.Disponibles <= 2)
+                        {
+                            <span class="text-warning-emphasis small ms-1">@Itinerario.QuedanTexto(Model.Disponibles).</span>
+                        }
+                    }
+                </p>
+            </div>
+            <div class="text-end">
+                <p class="h5 mb-1">@Model.PrecioTexto</p>
+                <p class="small text-muted mb-0">por pasajero</p>
+            </div>
+        </div>
 
-@* Filtro de horario: se envia solo al cambiar (aerolinea.js) *@
-<form asp-action="Resultados" method="get" class="row g-2 align-items-end mb-3">
-    <input type="hidden" name="origen" value="@ViewData["Origen"]" />
-    <input type="hidden" name="destino" value="@ViewData["Destino"]" />
-    <input type="hidden" name="fecha" value="@ViewData["Fecha"]" />
-    <input type="hidden" name="pasajeros" value="@ViewData["Pasajeros"]" />
-    <div class="col-auto">
-        <label for="horario" class="form-label">Filtro de horario (opcional)</label>
-        <select id="horario" name="horario" asp-items="ViewBag.Horarios" class="form-select" data-enviar-al-cambiar></select>
-    </div>
-</form>
-
-@if (Model.Count == 0)
-{
-    <div class="alert alert-info" role="status">
-        No hay vuelos para los criterios seleccionados.
-        <a asp-action="Index" asp-route-origen="@ViewData["Origen"]" asp-route-destino="@ViewData["Destino"]"
-           asp-route-fecha="@ViewData["Fecha"]" asp-route-pasajeros="@ViewData["Pasajeros"]" class="alert-link">Modificar búsqueda</a>
-    </div>
-}
-else
-{
-    <div class="d-flex flex-column gap-3">
-        @foreach (var opcion in Model)
+        @if (motivo != null && !Model.Cancelado && Model.Disponibles > 0)
         {
-            <partial name="_TarjetaVuelo" model="opcion" />
+            <p class="small text-danger mt-2 mb-0">@motivo</p>
         }
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            @if (!Model.Cancelado)
+            {
+                @foreach (var v in Model.Vuelos)
+                {
+                    <a class="btn btn-sm btn-outline-primary" asp-action="Disponibilidad" asp-route-id="@v._id"
+                       asp-route-pasajeros="@pasajeros" asp-route-origen="@origen" asp-route-destino="@destino">
+                        Consultar disponibilidad@(Model.Vuelos.Count > 1 ? " · tramo " + (Model.Vuelos.IndexOf(v) + 1) : "")
+                    </a>
+                }
+            }
+            @if (motivo == null)
+            {
+                @* Pantalla 8: si no hay sesion, [Authorize] lleva al login y vuelve aqui (ReturnUrl) *@
+                <a class="btn btn-sm btn-primary"
+                   href="@Url.Action("SeleccionAsiento", "MiReserva")?@string.Join("&", Model.Vuelos.Select(v => "vuelos=" + v._id))&pasajeros=@pasajeros">Seleccionar vuelo</a>
+            }
+            else if (!Model.Cancelado)
+            {
+                <button type="button" class="btn btn-sm btn-secondary" disabled aria-disabled="true">Seleccionar vuelo</button>
+            }
+            <button class="btn btn-sm btn-link" type="button" data-bs-toggle="collapse" data-bs-target="#@idDetalle"
+                    aria-expanded="false" aria-controls="@idDetalle">
+                Ver detalles
+            </button>
+        </div>
+
+        <div class="collapse mt-2" id="@idDetalle">
+            <ul class="list-unstyled small mb-0 border-top pt-2">
+                @foreach (var v in Model.Vuelos)
+                {
+                    <li class="mb-1">
+                        <strong>Tramo @(Model.Vuelos.IndexOf(v) + 1):</strong>
+                        @v.HorarioTexto · @v.RutaTexto (@v.OrigenTexto → @v.DestinoTexto) ·
+                        @v.Codigo · @v.AeronaveTexto · capacidad @(v.Capacidad ?? 0) · @v.DisponibilidadTexto disponibles
+                    </li>
+                }
+            </ul>
+        </div>
     </div>
-    <p class="text-muted small mt-3">La disponibilidad se verificará para la fecha y el vuelo seleccionados.</p>
-}
+</article>

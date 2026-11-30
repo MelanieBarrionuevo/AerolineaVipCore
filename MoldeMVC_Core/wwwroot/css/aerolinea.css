@@ -267,6 +267,7 @@ button:focus-visible,
 .pos-f3 {
     grid-row: 3;
 }
+
 /* Aviso de privacidad desplazable (pantalla 3) */
 .aviso-privacidad {
     max-height: 120px;
@@ -358,4 +359,80 @@ button:focus-visible,
     display: block;
     min-height: 1.25rem;
     font-size: .875rem;
+}
+
+/* ---------- Recorrido del cliente (pantallas 8 a 14) ---------- */
+.pasos-compra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+    color: var(--av-gris);
+}
+
+    .pasos-compra .numero {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        font-weight: 700;
+        margin-right: 4px;
+    }
+
+    .pasos-compra .actual {
+        color: var(--av-azul);
+        font-weight: 700;
+    }
+
+    .pasos-compra .hecho {
+        color: var(--av-disponible);
+    }
+
+/* Asientos como botones (pantalla 8): minimo 44px para tocar en movil */
+button.cabina-asiento {
+    border: 2px solid transparent;
+    min-height: 56px;
+    min-width: 44px;
+    position: relative;
+}
+
+    button.cabina-asiento:disabled {
+        opacity: 1;
+        cursor: not-allowed;
+    }
+
+/* Su seleccion: borde negro grueso + ✓ (wireframes, 6.2) */
+.asiento-seleccionado,
+.asiento-muestra-seleccion {
+    border: 4px solid #000 !important;
+    color: #fff;
+    background-color: var(--av-disponible);
+}
+
+    .asiento-seleccionado .estado-asiento {
+        display: none;
+    }
+
+.marca-seleccion {
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.marca-tarjeta {
+    min-width: 140px;
+}
+
+.estados-operacion .badge {
+    font-size: .95rem;
+}
+
+@media print {
+    header, footer, .btn, .alert-dismissible, .no-imprimir {
+        display: none !important;
+    }
 }

@@ -1,0 +1,135 @@
+﻿@model List<Vuelo>
+@{
+    ViewData["Title"] = "Selección de asientos";
+    var pasajeros = ViewData["Pasajeros"] as int? ?? 1;
+    var seleccion = ViewData["Seleccion"] as Reserva;
+    // Seleccion previa (al volver del paso 2 o si el servidor rechazo un asiento): [{p, t, n}]
+    var previa = seleccion == null ? "[]" : System.Text.Json.JsonSerializer.Serialize(
+        seleccion.Asignaciones.Select(a => new { p = int.Parse(a.pasajeroId), t = Model.FindIndex(v => v._id == a.vueloId) + 1, n = a.numeroAsiento })
+            .Where(x => x.t > 0)
+            // Solo se conservan los asientos que siguen libres
+            .Where(x => Model[x.t - 1].Asientos.Any(s => s.Numero == x.n && !s.Ocupado)));
+    var sinAsientos = Model.Any(v => (v.AsientosDisponibles ?? 0) < pasajeros);
+}
+
+@* Pantalla 8 de los wireframes: seleccion de vuelo y asiento *@
+<partial name="_Pasos" model="1" />
+<h1>Elija los asientos</h1>
+
+<div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+@if (sinAsientos)
+{
+    <div class="alert alert-warning" role="status">
+        No quedan asientos disponibles en este vuelo para @pasajeros @(pasajeros == 1 ? "pasajero" : "pasajeros").
+        <a asp-controller="Busqueda" asp-action="Index" class="alert-link">Elegir otro vuelo</a>
+    </div>
+}
+
+<div class="selector-asientos" data-pasajeros="@pasajeros" data-tramos="@Model.Count" data-seleccion="@previa">
+    @if (Model.Count > 1)
+    {
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            @for (var t = 0; t < Model.Count; t++)
+            {
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link @(t == 0 ? "active" : "")" id="tab-tramo-@(t + 1)" data-bs-toggle="tab" data-bs-target="#tramo-@(t + 1)"
+                            type="button" role="tab" aria-controls="tramo-@(t + 1)" aria-selected="@(t == 0 ? "true" : "false")" data-tramo-tab="@(t + 1)">
+                        Tramo @(t + 1) · @Model[t].RutaTexto @Vuelo.Hora(Model[t].frecuencia.horaSalida)
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+
+    <div class="tab-content">
+        @for (var t = 0; t < Model.Count; t++)
+        {
+            var v = Model[t];
+            <div class="tab-pane fade @(t == 0 ? "show active" : "")" id="tramo-@(t + 1)" role="tabpanel" aria-labelledby="tab-tramo-@(t + 1)">
+                <dl class="row barra-vuelo small">
+                    <dt class="col-6 col-md-2">Vuelo</dt>
+                    <dd class="col-6 col-md-2">@v.Codigo</dd>
+                    <dt class="col-6 col-md-2">Salida – llegada</dt>
+                    <dd class="col-6 col-md-2">@v.HorarioTexto</dd>
+                    <dt class="col-6 col-md-2">Capacidad máxima</dt>
+                    <dd class="col-6 col-md-2">@(v.Capacidad ?? 0) asientos</dd>
+                    <dt class="col-6 col-md-2">Fecha</dt>
+                    <dd class="col-6 col-md-2">@v.DiaTexto @v.FechaTexto</dd>
+                    <dt class="col-6 col-md-2">Aeronave</dt>
+                    <dd class="col-6 col-md-2">@v.AeronaveTexto</dd>
+                    <dt class="col-6 col-md-2">Disponibles</dt>
+                    <dd class="col-6 col-md-2">@(v.AsientosDisponibles ?? 0)</dd>
+                </dl>
+                @{
+                    ViewData["Tramo"] = t + 1;
+                }
+                <partial name="_CabinaSeleccion" model="v" view-data="ViewData" />
+            </div>
+        }
+    </div>
+
+    @* A5: leyenda con el estado escrito ademas del color *@
+    <p class="leyenda-asientos small">
+        <span class="badge asiento-disponible">Verde · Disponible</span>
+        <span class="badge asiento-reservado">Morado · Reservado (no seleccionable)</span>
+        <span class="badge asiento-ocupado">Rojo · Ocupado (no seleccionable)</span>
+        <span class="badge asiento-muestra-seleccion">✓ Su selección (aún no reservada)</span>
+    </p>
+
+    <div class="row g-4 mt-1">
+        <div class="col-lg-8">
+            <h2 class="h5">Resumen de la selección</h2>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle bg-white">
+                    <thead>
+                        <tr>
+                            <th>Pasajero</th>
+                            @for (var t = 0; t < Model.Count; t++)
+                            {
+                                <th>Tramo @(t + 1)</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var p = 1; p <= pasajeros; p++)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="pasajeroActivo" id="activo-@p" value="@p" checked="@(p == 1)" />
+                                        <label class="form-check-label" for="activo-@p">Pasajero @p</label>
+                                    </div>
+                                </td>
+                                @for (var t = 1; t <= Model.Count; t++)
+                                {
+                                    <td id="sel-@p-@t">—</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-quitar-seleccion>Quitar selección del pasajero activo</button>
+            <div class="visually-hidden" aria-live="polite" id="anuncioAsiento"></div>
+        </div>
+        <div class="col-lg-4">
+            <div class="alert alert-info small" role="status">
+                Su selección es temporal: la reserva se registra al confirmar en el paso 3.
+            </div>
+            <form asp-action="SeleccionAsiento" method="post" id="formAsientos">
+                @foreach (var v in Model)
+                {
+                    <input type="hidden" name="vuelos" value="@v._id" />
+                }
+                <input type="hidden" name="pasajeros" value="@pasajeros" />
+                <div id="asientosElegidos"></div>
+                <p class="small text-danger" id="faltaAsiento" role="status"></p>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary" disabled data-texto-cargando="Comprobando disponibilidad…">Continuar</button>
+                    <a class="btn btn-outline-secondary" asp-controller="Busqueda" asp-action="Disponibilidad" asp-route-id="@Model[0]._id" asp-route-pasajeros="@pasajeros">Regresar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

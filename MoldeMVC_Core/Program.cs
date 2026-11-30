@@ -78,6 +78,9 @@ builder.Services.AddScoped<ServicioPermisos>();
 // Servicio del formulario de busqueda de vuelos (pagina de inicio y pantalla 5)
 builder.Services.AddScoped<ServicioBusqueda>();
 
+// Servicio del recorrido del cliente: seleccion en la sesion, reserva, pago y cancelacion
+builder.Services.AddScoped<ServicioViaje>();
+
 
 //*******************************************************************************
 //builder.Services.AddControllersWithViews();

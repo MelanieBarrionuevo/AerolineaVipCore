@@ -1,0 +1,155 @@
+﻿@model Reserva
+@{
+    ViewData["Title"] = "Pago";
+    var metodos = ViewData["Metodos"] as List<Catalogo> ?? new List<Catalogo>();
+    var marcas = ViewData["Marcas"] as List<Catalogo> ?? new List<Catalogo>();
+    var metodoElegido = ViewData["MetodoElegido"] as string;
+    var marcaElegida = ViewData["MarcaElegida"] as string;
+    var vuelos = Model.VuelosReserva;
+}
+
+@* Pantalla 11 de los wireframes: proceso de compra y pago SIMULADO *@
+<partial name="_Pasos" model="4" />
+<h1>Pago de la reserva @Model.codigoReserva</h1>
+
+<div class="alert alert-warning" role="note"><strong>Simulación académica:</strong> no se realizan cobros reales.</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <form asp-action="Pagar" asp-route-id="@Model._id" method="post" id="formPago" class="card shadow-sm p-4">
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6">Método de pago <span class="obligatorio">*</span></legend>
+                @foreach (var m in metodos)
+                {
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="metodoPago" id="metodo-@m.codigo" value="@m.codigo"
+                               checked="@(m.codigo == metodoElegido)" data-texto="@m.descripcion" />
+                        <label class="form-check-label" for="metodo-@m.codigo">@m.descripcion.Replace(" (simulación académica)", "")</label>
+                    </div>
+                }
+                @Html.ValidationMessage("metodoPago", new { @class = "text-danger d-block" })
+            </fieldset>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6">Marca de la tarjeta <span class="obligatorio">*</span></legend>
+                <div class="d-flex flex-wrap gap-2 marcas-tarjeta">
+                    @foreach (var m in marcas)
+                    {
+                        <input type="radio" class="btn-check" name="marcaTarjeta" id="marca-@m.codigo" value="@m.codigo" autocomplete="off"
+                               checked="@(m.codigo == marcaElegida)" data-longitud="@m.longitudNumero" data-codigo="@m.longitudCodigoSeguridad"
+                               data-prefijos="@m.prefijosReferencia" data-texto="@m.descripcion" />
+                        <label class="btn btn-outline-primary marca-tarjeta" for="marca-@m.codigo">@m.descripcion</label>
+                    }
+                </div>
+                @Html.ValidationMessage("marcaTarjeta", new { @class = "text-danger d-block" })
+            </fieldset>
+
+            <div class="row g-3">
+                <div class="col-md-7">
+                    <label for="numeroTarjeta" class="form-label">Número de tarjeta <span class="obligatorio">*</span></label>
+                    <input id="numeroTarjeta" name="numeroTarjeta" class="form-control" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000"
+                           data-solo-digitos="true" aria-describedby="ayudaNumero"
+                           data-val="true" data-val-required="Ingrese el número de tarjeta."
+                           data-val-largomarca="" data-val-largomarca-dato="longitud" />
+                    <div id="ayudaNumero" class="form-text">Solo números. Elija la marca para ver cuántos dígitos tiene.</div>
+                    @Html.ValidationMessage("numeroTarjeta", new { @class = "text-danger d-block" })
+                </div>
+                <div class="col-md-5">
+                    <label for="nombreTitular" class="form-label">Nombre del titular <span class="obligatorio">*</span></label>
+                    <input id="nombreTitular" name="nombreTitular" class="form-control" value="@ViewData["NombreTitular"]" placeholder="Como aparece en la tarjeta"
+                           data-val="true" data-val-required="Escriba el nombre del titular."
+                           data-val-regex="Solo letras y espacios (2 a 100)." data-val-regex-pattern="^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{2,100}$" />
+                    @Html.ValidationMessage("nombreTitular", new { @class = "text-danger d-block" })
+                </div>
+                <div class="col-6 col-md-4">
+                    <label for="vencimiento" class="form-label">Vencimiento <span class="obligatorio">*</span></label>
+                    <input id="vencimiento" name="vencimiento" class="form-control" value="@ViewData["Vencimiento"]" placeholder="MM/AA" maxlength="5" inputmode="numeric"
+                           data-val="true" data-val-required="Ingrese el vencimiento."
+                           data-val-regex="Use el formato MM/AA (mes 01 a 12)." data-val-regex-pattern="^(0[1-9]|1[0-2])/[0-9]{2}$" />
+                    @Html.ValidationMessage("vencimiento", new { @class = "text-danger d-block" })
+                </div>
+                <div class="col-6 col-md-4">
+                    <label for="codigoSeguridad" class="form-label">Código de seguridad <span class="obligatorio">*</span></label>
+                    <input id="codigoSeguridad" name="codigoSeguridad" type="password" class="form-control" inputmode="numeric" autocomplete="off" maxlength="4"
+                           data-solo-digitos="true" aria-describedby="ayudaCodigo"
+                           data-val="true" data-val-required="Ingrese el código de seguridad."
+                           data-val-largomarca="" data-val-largomarca-dato="codigo" />
+                    <div id="ayudaCodigo" class="form-text">3 dígitos (4 en American Express)</div>
+                    @Html.ValidationMessage("codigoSeguridad", new { @class = "text-danger d-block" })
+                </div>
+            </div>
+            <p class="small text-muted mt-3 mb-0">Prueba: una tarjeta que termina en 0000 simula un pago rechazado.</p>
+
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                @* «Pagar» abre el modal; el POST real se envia solo desde el boton del modal *@
+                <button type="button" class="btn btn-primary" id="abrirConfirmarPago">Pagar</button>
+                <a asp-action="Confirmacion" asp-route-id="@Model._id" class="btn btn-outline-secondary">Volver</a>
+            </div>
+
+            <div class="modal fade" id="modalConfirmarPago" tabindex="-1" aria-labelledby="tituloConfirmarPago" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title h5" id="tituloConfirmarPago">¿Está seguro de que desea realizar este pago?</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancelar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <dl class="row small mb-0">
+                                <dt class="col-5">Monto total</dt>
+                                <dd class="col-7">@Model.CompraDatos?.ImporteTexto</dd>
+                                <dt class="col-5">Origen → destino</dt>
+                                <dd class="col-7">@Model.RutaViajeTexto</dd>
+                                <dt class="col-5">Fecha del viaje</dt>
+                                <dd class="col-7">@Model.FechaViajeTexto</dd>
+                                <dt class="col-5">Horario</dt>
+                                <dd class="col-7">@(vuelos.Count == 0 ? "" : Vuelo.Hora(vuelos.First().frecuencia.horaSalida) + " – " + Vuelo.Hora(vuelos.Last().frecuencia.horaLlegada)) (@vuelos.Count @(vuelos.Count == 1 ? "tramo" : "tramos"))</dd>
+                                <dt class="col-5">Pasajeros</dt>
+                                <dd class="col-7">@string.Join(", ", Model.Asignaciones.Select(a => a.PasajeroTexto).Distinct())</dd>
+                                <dt class="col-5">Asientos</dt>
+                                <dd class="col-7">@Model.AsientosTexto</dd>
+                                <dt class="col-5">Método</dt>
+                                <dd class="col-7" id="resumenMetodo">—</dd>
+                                <dt class="col-5">Estado</dt>
+                                <dd class="col-7">Pago simulado sin procesar</dd>
+                            </dl>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" data-texto-cargando="Procesando pago simulado…">Pagar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <aside class="col-lg-4" aria-labelledby="tituloCompra">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 id="tituloCompra" class="h6">Resumen de compra</h2>
+                <dl class="row small mb-0">
+                    <dt class="col-5">Reserva</dt>
+                    <dd class="col-7">@Model.codigoReserva</dd>
+                    <dt class="col-5">Ruta</dt>
+                    <dd class="col-7">@Model.RutaViajeTexto</dd>
+                    <dt class="col-5">Fecha</dt>
+                    <dd class="col-7">@Model.FechaViajeTexto</dd>
+                    <dt class="col-5">Pasajeros</dt>
+                    <dd class="col-7">@Model.CantidadPasajeros</dd>
+                    <dt class="col-5">Asientos</dt>
+                    <dd class="col-7">@Model.AsientosTexto</dd>
+                    <dt class="col-5">Total</dt>
+                    <dd class="col-7 fw-bold">@Model.CompraDatos?.ImporteTexto</dd>
+                    <dt class="col-5">Estado de la compra</dt>
+                    <dd class="col-7">Pendiente de pago</dd>
+                </dl>
+            </div>
+        </div>
+    </aside>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

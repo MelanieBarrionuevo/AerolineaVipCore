@@ -32,6 +32,10 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string ImporteTexto => Catalogo.Dinero(importeTramo);
 
+        // Codigo del asiento (1D, 2I...) segun el plano de la aeronave del vuelo
+        [BsonIgnore]
+        public string AsientoTexto => Vuelo?.Asientos.FirstOrDefault(s => s.Numero == numeroAsiento)?.Codigo ?? numeroAsiento.ToString();
+
         [BsonIgnore]
         public string FechaTexto => fechaAsignacion.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
@@ -71,12 +75,18 @@ namespace MoldeMVC_Core.Models
             return errores;
         }
 
-        // RF-035 / RT-05: el check-in solo es para asientos confirmados de reservas pagadas
-        public string? MotivoNoCheckIn(Reserva? reserva, Vuelo? vuelo)
+        // DP-12 (decision del grupo): el check-in abre 48 horas antes de la salida y cierra 1 hora antes
+        public const int HorasAperturaCheckIn = 48;
+        public const int HorasCierreCheckIn = 1;
+
+        // RF-035 / RT-05: el check-in solo es para asientos confirmados de reservas pagadas,
+        // dentro de la ventana de DP-12 y uno vigente por pasajero y vuelo
+        public string? MotivoNoCheckIn(Reserva? reserva, Vuelo? vuelo, DateTime? ahora = null)
         {
+            var momento = ahora ?? DateTime.Now;
             if (estado != "CONFIRMADA" || reserva?.estado != "CONFIRMADA")
             {
-                return "Solo se hace check-in de asientos confirmados (reserva pagada).";
+                return "El check-in solo puede completarse para reservas pagadas.";
             }
             if (vuelo == null || vuelo.estado == "CANCELADO" || vuelo.estado == "COMPLETADO")
             {
@@ -86,8 +96,27 @@ namespace MoldeMVC_Core.Models
             {
                 return "El pasajero ya tiene el check-in completado.";
             }
-            // PENDIENTE (DP del grupo): ventana de check-in antes del vuelo (RT-05)
+            if (momento < vuelo.Salida.AddHours(-HorasAperturaCheckIn))
+            {
+                return "El check-in para este vuelo aún no está habilitado.";
+            }
+            if (momento > vuelo.Salida.AddHours(-HorasCierreCheckIn))
+            {
+                return "El check-in para este vuelo ya está cerrado.";
+            }
             return null;
+        }
+
+        // Texto corto de la columna "Elegibilidad" (pantalla 15)
+        public string ElegibilidadTexto(Reserva? reserva, Vuelo? vuelo, DateTime ahora)
+        {
+            if (TieneCheckIn) return "Check-in completado";
+            var motivo = MotivoNoCheckIn(reserva, vuelo, ahora);
+            if (motivo == null) return "Elegible";
+            if (motivo.Contains("aún no")) return "Aún no habilitado";
+            if (motivo.Contains("cerrado")) return "Cerrado";
+            if (motivo.Contains("pagadas")) return "Reserva sin pagar";
+            return "No admite check-in";
         }
 
         // Pone en cada asignacion los datos de su reserva, pasajero y vuelo

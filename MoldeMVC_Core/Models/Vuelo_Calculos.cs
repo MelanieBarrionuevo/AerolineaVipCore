@@ -68,6 +68,10 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string Codigo => "VIP" + idSql.ToString("D5");
 
+        // Fecha y hora de salida (fechaOperacion + frecuencia.horaSalida), para la ventana de check-in
+        [BsonIgnore]
+        public DateTime Salida => fechaOperacion.Date + (TimeSpan.TryParse(frecuencia?.horaSalida, out var h) ? h : TimeSpan.Zero);
+
         // Se puede vender: programado o confirmado, con aeronave asignada (RNP-01)
         [BsonIgnore]
         public bool Comercializable => (estado == "PROGRAMADO" || estado == "CONFIRMADO") && aeronave != null;

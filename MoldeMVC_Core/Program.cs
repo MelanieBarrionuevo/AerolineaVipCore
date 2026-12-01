@@ -5,7 +5,6 @@ using System.Globalization;
 using MoldeMVC_Core.Utilitarios.Roles;
 using MoldeMVC_Core.Utilitarios.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.MicrosoftAccount;
 
 
 //agregar nuevos *****************************************
@@ -108,33 +107,24 @@ builder.Services.AddControllersWithViews(options =>
     mensajes.SetNonPropertyValueMustBeANumberAccessor(() => "El campo debe ser un número.");
 });
 
+//******************** Login federado con Microsoft ********************
 /*
-    Se agrega el servicio de autenticación al proyecto.
-    Esto permite que la aplicación pueda iniciar sesión usando
-    proveedores externos, en este caso Microsoft.
+    Primer proveedor externo (OAuth 2.0 / OpenID Connect): cuenta Microsoft.
+    El "Id. de aplicación cliente" y el "Valor" del secreto creados en Microsoft Entra ID
+    se guardan con user-secrets (MicrosoftClientId y MicrosoftSecretId), nunca en el repositorio.
+    Sin claves, la aplicacion funciona igual y no muestra el boton de Microsoft.
 */
-builder.Services.AddAuthentication()
-
-    /*
-        Se configura Microsoft como proveedor externo de autenticación.
-        Esto permitirá que el usuario pueda iniciar sesión con una cuenta Microsoft.
-    */
-    .AddMicrosoftAccount(opciones =>
-    {
-        /*
-            Se obtiene el ID de cliente desde el archivo appsettings.json.
-            Este valor corresponde al "Id. de aplicación cliente"
-            copiado desde Microsoft Entra ID.
-        */
-        opciones.ClientId = builder.Configuration["MicrosoftClientId"]!;
-
-        /*
-            Se obtiene el secreto del cliente desde el archivo appsettings.json.
-            Este valor corresponde al "Valor" del secreto creado en Azure.
-            No se debe colocar el Id. de secreto.
-        */
-        opciones.ClientSecret = builder.Configuration["MicrosoftSecretId"]!;
-    });
+var microsoftClientId = builder.Configuration["MicrosoftClientId"];
+var microsoftSecret = builder.Configuration["MicrosoftSecretId"];
+if (!string.IsNullOrWhiteSpace(microsoftClientId) && !string.IsNullOrWhiteSpace(microsoftSecret))
+{
+    builder.Services.AddAuthentication()
+        .AddMicrosoftAccount(opciones =>
+        {
+            opciones.ClientId = microsoftClientId;
+            opciones.ClientSecret = microsoftSecret;
+        });
+}
 
 //******************** Login federado con GitHub ********************
 /*
@@ -188,20 +178,20 @@ builder.Services.AddSession(options =>
 var app = builder.Build();
 app.UseSession();
 
-//************** Aplicar Migraciones Automáticamente **********************
+//************** Aplicar Migraciones Automáticamente (RT-09: asincrono) **********************
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     try
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
-        context.Database.Migrate(); // Aplica las migraciones pendientes
+        await context.Database.MigrateAsync(); // Aplica las migraciones pendientes
     }
     catch (Exception ex)
     {
         // Registra errores en el log en caso de que falle
         var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "An error occurred while migrating the database.");
+        logger.LogError(ex, "Ocurrió un error al aplicar las migraciones de la base de datos.");
     }
 
     // Crea los roles, los usuarios iniciales y los permisos predeterminados

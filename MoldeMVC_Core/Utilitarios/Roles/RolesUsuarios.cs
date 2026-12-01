@@ -25,10 +25,22 @@ namespace MoldeMVC_Core.Utilitarios.Roles
                     }
                 }
 
+                // El usuario con rol Superusuario se llama "superadmin". Si la base todavia tiene
+                // el usuario anterior "Superusuario", se le cambia el nombre (conserva su Id, rol y clave).
+                if (await userManager.FindByNameAsync("superadmin") == null)
+                {
+                    var anterior = await userManager.FindByNameAsync("Superusuario");
+                    if (anterior != null)
+                    {
+                        await userManager.SetUserNameAsync(anterior, "superadmin");
+                        await userManager.SetEmailAsync(anterior, "superadmin@hotmail.com");
+                    }
+                }
+
                 // Usuarios semilla con sus roles. Los 5 clientes tienen el Id que usan las reservas de MongoDB.
                 var users = new[]
                 {
-                    new { Id = (string?)null, Username = "Superusuario", Email = "superusuario@hotmail.com", Password = "123", Roles = new[] { RolesSistema.Superusuario } },
+                    new { Id = (string?)null, Username = "superadmin", Email = "superadmin@hotmail.com", Password = "123", Roles = new[] { RolesSistema.Superusuario } },
                     new { Id = (string?)null, Username = "Administrador", Email = "administrador@hotmail.com", Password = "123", Roles = new[] { RolesSistema.Administrador } },
                     new { Id = (string?)null, Username = "Counter", Email = "counter@hotmail.com", Password = "123", Roles = new[] { RolesSistema.Counter } },
                     new { Id = (string?)"7c1e4a20-0001-4b6e-9a01-000000000001", Username = "cliente1", Email = "cliente1@hotmail.com", Password = "123", Roles = new[] { RolesSistema.Pasajero } },

@@ -14,6 +14,28 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string UsuarioTexto { get; set; } = "";
 
+        // Nombre del usuario de Identity a partir de su Id (en MongoDB solo se guarda el Id)
+        public static string NombreUsuario(Dictionary<string, string> usuarios, string id)
+        {
+            return usuarios.TryGetValue(id, out var nombre) ? nombre : "(no registrado) " + id;
+        }
+
+        // Lo mismo para un solo usuario ya buscado (null si no existe en Identity)
+        public static string NombreUsuario(Microsoft.AspNetCore.Identity.IdentityUser? usuario, string id)
+        {
+            return usuario == null ? "(no registrado) " + id : usuario.UserName ?? usuario.Id;
+        }
+
+        // Reserva que aun no se guarda (formulario de creacion)
+        [BsonIgnore]
+        public bool EsNuevo => string.IsNullOrEmpty(_id);
+
+        // Estados del catalogo a los que puede pasar la reserva (todos si es nueva)
+        public static List<Catalogo> EstadosElegibles(List<Catalogo> estados, string? estadoActual)
+        {
+            return estadoActual == null ? estados : estados.Where(e => EstadosPermitidos(estadoActual).Contains(e.codigo)).ToList();
+        }
+
         [BsonIgnore]
         public List<Asignacion> Asignaciones { get; set; } = new();
 

@@ -77,7 +77,7 @@ namespace AerolineaVip.Pruebas
             var compra = await contexto.Compras
                 .Find(Builders<Compra>.Filter.In(c => c.reservaId, ajenas.Select(r => r._id)) & Builders<Compra>.Filter.SizeGt(c => c.comprobantes, 0))
                 .FirstAsync();
-            return (reserva._id, reserva.codigoReserva, compra.comprobantes.First(c => c.tipo == "FACTURA").numero);
+            return (reserva._id, reserva.codigoReserva ?? "",compra.comprobantes.First(c => c.tipo == "FACTURA").numero);
         }
 
         [Fact(DisplayName = "CP-005 · Búsqueda por origen, destino y fecha: la búsqueda válida muestra resultados")]

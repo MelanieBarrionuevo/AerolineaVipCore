@@ -39,6 +39,22 @@ namespace AerolineaVip.Pruebas
             return await cliente.PostAsync("/Identity/Account/Login", datos);
         }
 
+        [Fact(DisplayName = "CP-001 · Registro válido: el registro público solo ofrece el rol Pasajero")]
+        public async Task CP001_RegistroPublicoSoloPasajero()
+        {
+            var cliente = NuevoCliente();
+
+            // Solo se abre el formulario: no se crea ninguna cuenta
+            var respuesta = await cliente.GetAsync("/Identity/Account/Register");
+            var html = await respuesta.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            Assert.Contains(">Pasajero</option>", html);
+            Assert.DoesNotContain(">Administrador</option>", html);
+            Assert.DoesNotContain(">Superusuario</option>", html);
+            Assert.DoesNotContain(">Counter</option>", html);
+        }
+
         [Fact(DisplayName = "CP-002 · Inicio de sesión válido: acceso al área autorizada")]
         public async Task CP002_InicioDeSesionValido()
         {

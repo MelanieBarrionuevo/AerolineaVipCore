@@ -32,6 +32,33 @@
             return ObtenerTodos().SelectMany(m => AccionesPermiso.Todas.Select(a => Permiso(m, a))).ToHashSet();
         }
 
+        // El Superusuario ve todo; los demas, los modulos con permiso "Modulo.Ver"
+        public static bool PuedeVer(string modulo, bool esSuper, HashSet<string> permisos)
+        {
+            return esSuper || permisos.Contains(Permiso(modulo, AccionesPermiso.Ver));
+        }
+
+        // Accesos del panel de Administracion: titulo, pantalla y enlaces que el rol puede abrir
+        // (solo las tarjetas que tienen al menos un enlace)
+        public static List<(string Titulo, int Pantalla, List<(string Texto, string Controlador, string Accion)> Enlaces)> AccesosAdministracion(bool esSuper, HashSet<string> permisos)
+        {
+            var accesos = new List<(string Titulo, int Pantalla, List<(string Texto, string Controlador, string Accion)> Enlaces)>
+            {
+                ("Administrar vuelos e itinerarios", 18, new[] {
+                    (Vuelos, "Vuelos", "Vuelo"), (Itinerarios, "Itinerarios", "Itinerario"),
+                    (Rutas, "Rutas y frecuencias", "Ruta"), (Aeropuertos, "Aeropuertos", "Aeropuerto") }
+                    .Where(m => PuedeVer(m.Item1, esSuper, permisos)).Select(m => (m.Item2, m.Item3, "Index")).ToList()),
+                ("Gestionar aeronaves", 19, new[] { (Aeronaves, "Aeronaves", "Aeronave") }
+                    .Where(m => PuedeVer(m.Item1, esSuper, permisos)).Select(m => (m.Item2, m.Item3, "Index")).ToList()),
+                ("Usuarios, pasajeros y reservas", 20, new[] { ("Usuarios y roles", "Usuario", "Index") }.ToList()
+                    .Concat(new[] { (Pasajeros, "Pasajeros", "Pasajero"), (Reservas, "Reservas", "Reserva"),
+                                    (Asignaciones, "Asignaciones y check-in", "Asignacion"), (Compras, "Compras y pagos", "Compra") }
+                        .Where(m => PuedeVer(m.Item1, esSuper, permisos)).Select(m => (m.Item2, m.Item3, "Index"))).ToList()),
+                ("Consultas y reportes", 21, new List<(string, string, string)> { ("Abrir consultas", "Admin", "Reportes") })
+            };
+            return accesos.Where(a => a.Enlaces.Count > 0).ToList();
+        }
+
         public static string ObtenerNombreMostrar(string modulo)
         {
             return modulo switch

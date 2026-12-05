@@ -13,8 +13,6 @@ namespace MoldeMVC_Core.Controllers
     [Authorize(Roles = RolesSistema.Superusuario + "," + RolesSistema.Administrador)]
     public class AdminController : Controller
     {
-        public const int MaximoDiasReporte = 366;
-
         private readonly AerolineaMongoContext _context;
         private readonly ServicioPermisos _permisos;
         private readonly ILogger<AdminController> _logger;
@@ -29,11 +27,18 @@ namespace MoldeMVC_Core.Controllers
         // GET: Admin — accesos a los modulos administrativos segun los permisos del rol
         public async Task<IActionResult> Index()
         {
-            var esSuper = User.IsInRole(RolesSistema.Superusuario);
-            var permisos = esSuper ? new HashSet<string>() : await _permisos.ObtenerPermisosUsuarioAsync(User);
-            ViewData["EsSuper"] = esSuper;
-            ViewData["Permisos"] = permisos;
-            return View();
+            try
+            {
+                var esSuper = User.IsInRole(RolesSistema.Superusuario);
+                var permisos = esSuper ? new HashSet<string>() : await _permisos.ObtenerPermisosUsuarioAsync(User);
+                return View(ModulosSistema.AccesosAdministracion(esSuper, permisos));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al cargar los accesos de administracion.");
+                TempData["Error"] = "No se pudieron cargar los accesos. Intente de nuevo.";
+                return RedirectToAction("Index", "Home");
+            }
         }
 
         // GET: Admin/Reportes?consulta=ocupacion&desde=2026-11-01&hasta=2026-12-31&rutaId=..&aeronaveId=..&estado=..
@@ -46,39 +51,30 @@ namespace MoldeMVC_Core.Controllers
             ViewData["Estado"] = estado;
             try
             {
-                await CargarFiltrosAsync(rutaId, aeronaveId);
+                // Listas de los filtros
+                var rutas = await _context.Rutas.Find(Builders<Ruta>.Filter.Empty).ToListAsync();
+                var aeronaves = await _context.Aeronaves.Find(Builders<Aeronave>.Filter.Empty).SortBy(a => a.matricula).ToListAsync();
+                ViewBag.Rutas = new SelectList(rutas.OrderBy(r => r.FlechaTexto), "_id", "FlechaTexto", rutaId);
+                ViewBag.Aeronaves = new SelectList(aeronaves, "_id", "matricula", aeronaveId);
+                // Estados de cada consulta (el script de la pagina muestra solo los de la consulta elegida)
+                var estadosPorConsulta = new Dictionary<string, List<string>>
+                {
+                    ["ocupacion"] = (await _context.ObtenerCatalogoAsync("EstadoVuelo")).Select(c => c.codigo).ToList(),
+                    ["reservas"] = (await _context.ObtenerCatalogoAsync("EstadoReserva")).Select(c => c.codigo).ToList(),
+                    ["compras"] = (await _context.ObtenerCatalogoAsync("EstadoCompra")).Select(c => c.codigo).ToList()
+                };
+                ViewData["EstadosPorConsulta"] = estadosPorConsulta;
                 if (consulta == null)
                 {
                     return View(); // primera vez: solo el formulario
                 }
 
-                // Validaciones del servidor (las mismas de jQuery)
-                if (consulta != "ocupacion" && consulta != "reservas" && consulta != "compras")
+                // Validaciones del servidor (reglas en Catalogo_Calculos)
+                var errores = Catalogo.ValidarReporte(consulta, desde, hasta, rutaId, aeronaveId, estado,
+                    estadosPorConsulta.GetValueOrDefault(consulta) ?? new List<string>());
+                foreach (var error in errores)
                 {
-                    ModelState.AddModelError("consulta", "Seleccione una consulta.");
-                }
-                if (desde == null) ModelState.AddModelError("desde", "Ingrese la fecha desde.");
-                if (hasta == null) ModelState.AddModelError("hasta", "Ingrese la fecha hasta.");
-                if (desde != null && hasta != null && hasta < desde)
-                {
-                    ModelState.AddModelError("hasta", "«Hasta» no puede ser anterior a «Desde».");
-                }
-                else if (desde != null && hasta != null && (hasta.Value - desde.Value).TotalDays > MaximoDiasReporte)
-                {
-                    ModelState.AddModelError("hasta", "El rango no puede superar " + MaximoDiasReporte + " días.");
-                }
-                if (!string.IsNullOrEmpty(rutaId) && !MongoDB.Bson.ObjectId.TryParse(rutaId, out _))
-                {
-                    ModelState.AddModelError("rutaId", "Seleccione una ruta de la lista.");
-                }
-                if (!string.IsNullOrEmpty(aeronaveId) && !MongoDB.Bson.ObjectId.TryParse(aeronaveId, out _))
-                {
-                    ModelState.AddModelError("aeronaveId", "Seleccione una aeronave de la lista.");
-                }
-                var estados = await EstadosDeAsync(consulta);
-                if (!string.IsNullOrEmpty(estado) && !estados.Contains(estado))
-                {
-                    ModelState.AddModelError("estado", "Seleccione un estado de la lista.");
+                    ModelState.AddModelError(error.Key, error.Value);
                 }
                 if (!ModelState.IsValid)
                 {
@@ -87,7 +83,7 @@ namespace MoldeMVC_Core.Controllers
 
                 var inicio = AerolineaMongoContext.SoloFecha(desde!.Value);
                 var fin = AerolineaMongoContext.SoloFecha(hasta!.Value).AddDays(1); // hasta inclusive
-                ViewData["Corte"] = AerolineaMongoContext.Ahora();
+                ViewData["Corte"] = AerolineaMongoContext.Ahora().ToString("dd/MM/yyyy HH:mm");
 
                 if (consulta == "ocupacion")
                 {
@@ -111,7 +107,12 @@ namespace MoldeMVC_Core.Controllers
                     {
                         r.Asignaciones = asignaciones.Where(a => a.reservaId == r._id).ToList();
                     }
-                    ViewData["Resumen"] = Reserva.ResumenPorEstado(reservas);
+                    var resumen = Reserva.ResumenPorEstado(reservas);
+                    ViewData["Resumen"] = resumen;
+                    var totales = Reserva.TotalesResumen(resumen);
+                    ViewData["TotalReservas"] = totales.Reservas;
+                    ViewData["TotalAsientos"] = totales.Asientos;
+                    ViewData["TotalImporte"] = Catalogo.Dinero(totales.Importe);
                 }
                 else
                 {
@@ -125,6 +126,7 @@ namespace MoldeMVC_Core.Controllers
                         c.Reserva = reservas.FirstOrDefault(r => r._id == c.reservaId);
                     }
                     ViewData["Compras"] = compras;
+                    ViewData["TotalPagado"] = Catalogo.Dinero(Compra.TotalPagado(compras));
                 }
             }
             catch (MongoException ex)
@@ -133,26 +135,6 @@ namespace MoldeMVC_Core.Controllers
                 TempData["Error"] = "No se pudo ejecutar la consulta. Intente de nuevo.";
             }
             return View();
-        }
-
-        // ======================= METODOS DE APOYO =======================
-
-        private async Task CargarFiltrosAsync(string? rutaId, string? aeronaveId)
-        {
-            var rutas = await _context.Rutas.Find(Builders<Ruta>.Filter.Empty).ToListAsync();
-            var aeronaves = await _context.Aeronaves.Find(Builders<Aeronave>.Filter.Empty).SortBy(a => a.matricula).ToListAsync();
-            ViewBag.Rutas = new SelectList(rutas.Select(r => new { r._id, texto = r.origen.codigoIATA + " → " + r.destino.codigoIATA }).OrderBy(r => r.texto), "_id", "texto", rutaId);
-            ViewBag.Aeronaves = new SelectList(aeronaves, "_id", "matricula", aeronaveId);
-            // Estados de cada consulta (el script de la pagina muestra solo los de la consulta elegida)
-            ViewData["EstadosVuelo"] = await EstadosDeAsync("ocupacion");
-            ViewData["EstadosReserva"] = await EstadosDeAsync("reservas");
-            ViewData["EstadosCompra"] = await EstadosDeAsync("compras");
-        }
-
-        private async Task<List<string>> EstadosDeAsync(string? consulta)
-        {
-            var tipo = consulta switch { "ocupacion" => "EstadoVuelo", "reservas" => "EstadoReserva", "compras" => "EstadoCompra", _ => null };
-            return tipo == null ? new List<string>() : (await _context.ObtenerCatalogoAsync(tipo)).Select(c => c.codigo).ToList();
         }
     }
 }

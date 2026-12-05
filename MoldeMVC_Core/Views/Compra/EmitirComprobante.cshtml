@@ -2,13 +2,12 @@
 
 @{
     ViewData["Title"] = "Emitir comprobante";
-    var compra = (Compra)ViewData["Compra"]!;
 }
 
 <h1>Emitir comprobante</h1>
-<p class="text-muted">Compra de la reserva @compra.ReservaTexto · @compra.ImporteTexto · @compra.estado</p>
+<p class="text-muted">Compra de la reserva @((ViewData["Compra"] as Compra)!.ReservaTexto) · @((ViewData["Compra"] as Compra)!.ImporteTexto) · @((ViewData["Compra"] as Compra)!.estado)</p>
 
-<form asp-action="EmitirComprobante" asp-route-id="@compra._id" method="post">
+<form asp-action="EmitirComprobante" asp-route-id="@((ViewData["Compra"] as Compra)!._id)" method="post">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
     <div class="row g-3">
         <div class="col-md-6">
@@ -20,6 +19,6 @@
     </div>
     <div class="mt-3">
         <button type="submit" class="btn btn-primary">Emitir</button>
-        <a asp-action="Details" asp-route-id="@compra._id" class="btn btn-outline-secondary">Volver</a>
+        <a asp-action="Details" asp-route-id="@((ViewData["Compra"] as Compra)!._id)" class="btn btn-outline-secondary">Volver</a>
     </div>
 </form>

@@ -19,6 +19,10 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string Texto => Codigo + " (" + Nombre + ")";
 
+        // "UIO → GYE" (filtro de reportes)
+        [BsonIgnore]
+        public string FlechaTexto => origen.codigoIATA + " → " + destino.codigoIATA;
+
         [BsonIgnore]
         public string TarifaTexto => Catalogo.Dinero(tarifaReferencial);
 

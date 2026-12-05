@@ -13,6 +13,12 @@ namespace MoldeMVC_Core.Models
         // La flota de la aerolinea se limita a tres aeronaves Embraer Phenom 300E
         public const int MaximoFlota = 3;
 
+        // Dashboard (MOD-12): aeronaves que pueden operar
+        public static int ContarDisponibles(IEnumerable<Aeronave> aeronaves)
+        {
+            return aeronaves.Count(a => a.estado == "DISPONIBLE");
+        }
+
         [BsonIgnore]
         public string ModeloTexto => modelo.fabricante + " " + modelo.nombre;
 

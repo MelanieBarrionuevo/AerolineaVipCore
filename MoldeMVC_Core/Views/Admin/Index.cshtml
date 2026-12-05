@@ -3,8 +3,11 @@
     ViewData["Title"] = "Administración";
 }
 
-@* Solo accesos a los modulos. El dashboard (indicadores y graficos) esta excluido de la primera entrega *@
-<h1>Administración</h1>
+@* Accesos a los modulos. Los indicadores estan en el Dashboard (MOD-12) *@
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h1 class="mb-0">Administración</h1>
+    <a asp-action="Dashboard" class="btn btn-primary">Ver dashboard</a>
+</div>
 
 @if (Model.Count == 0)
 {

@@ -14,6 +14,7 @@ Las **pruebas de integración** (`PruebasIntegracion.cs`) levantan la aplicació
 
 | ID | Escenario | Tipo | Prueba | Resultado |
 |---|---|---|---|---|
+| CP-001 | Registro válido | Unitaria e integración | `CP001_RegistroValido`, `CP001_RegistroPublicoSoloPasajero` | ✅ Aprobado (ver nota 4) |
 | CP-002 | Inicio de sesión válido | Integración | `CP002_InicioDeSesionValido` | ✅ Aprobado |
 | CP-003 | Credenciales incorrectas | Integración | `CP003_CredencialesIncorrectas` | ✅ Aprobado |
 | CP-004 | Acceso administrativo indebido | Integración y unitaria | `CP004_AccesoAdministrativoIndebido`, `CP004_ProteccionDeControladores` | ✅ Aprobado |
@@ -57,11 +58,14 @@ Las **pruebas de integración** (`PruebasIntegracion.cs`) levantan la aplicació
 | PU-07 | Permisos | ✅ Aprobado |
 | PU-08 | Validación de datos | ✅ Aprobado |
 
-**Total: 34 pruebas ejecutadas, 34 aprobadas, 0 rechazadas.**
+**Total: 36 pruebas ejecutadas, 36 aprobadas, 0 rechazadas.**
 
 ## Notas
 
 1. **CP-013 — hallazgo:** la prueba xUnit verifica la regla de la aplicación: el asiento se vuelve a validar antes de guardar, y el segundo pedido se rechaza. Pero al revisar la colección `asignaciones` de MongoDB solo existen estos índices: `_id`, `idSql` (único), `vueloId`, `pasajeroId` y `reservaId`. **No existe el índice único `{ vueloId, numeroAsiento }`** que propone el enunciado (11.3.6 y 11.3.8), así que la base de datos por sí sola no impide dos asientos iguales. La aplicación lo controla con una **revalidación posterior y compensación** (`ServicioViaje.RegistrarReservaAsync`): después de guardar, vuelve a revisar el vuelo; si otro cliente tomó el mismo asiento, deshace su reserva y muestra "El asiento … ya no está disponible". Si los dos pedidos llegan exactamente al mismo instante, pueden deshacerse los dos (ninguno obtiene el asiento), pero no hay sobreventa. El resultado de la prueba manual con dos navegadores se registra en el informe. Según la Fase 5, la falta del índice se documenta y no se corrige en esta entrega.
 2. **CP-031:** restaurar un respaldo no se puede probar con xUnit. Se verifica a mano con `mongodump` / `mongorestore` y un respaldo de SQL Server, y se adjunta la evidencia en el informe.
 3. **Comprobantes en PDF — observación:** en el menú Comprobantes, la tabla muestra el botón «Descargar PDF» solo en el comprobante de venta académico (`ACAD-`) y en la nota de crédito; en la confirmación (`CNF-`) lo oculta porque no muestra importe (`ComprobanteCompra.MuestraImporte`). Pero al pulsar «Visualizar» en esa misma confirmación, la vista previa (`Views/Comprobante/_Vista.cshtml`) sí muestra «Descargar PDF» y lo genera. El comportamiento es inconsistente entre la lista y la vista previa. Se documenta y no se corrige en esta entrega.
-4. Según las instrucciones de la Fase 5, los errores encontrados se documentan aquí y no se corrigen en esta entrega.
+4. **CP-001:** las pruebas xUnit validan las reglas del formulario de registro y que el registro público solo ofrece el rol Pasajero; no crean cuentas. La creación real de la cuenta se verifica a mano (registrar un usuario nuevo e iniciar sesión con él) y se adjunta la captura en el informe.
+5. **Menú «Administración» visible para clientes — observación:** el rol Pasajero recibe en `RolesUsuarios.cs` los permisos `Vuelos.Ver` e `Itinerarios.Ver`. Por eso `cliente1` y `cliente2` ven el menú «Administración» con «Vuelos» e «Itinerarios» y pueden abrir esos listados en modo consulta. No pueden crear, editar ni eliminar (esas acciones exigen otros permisos) y siguen sin acceso a Panel, Usuarios, Roles, Permisos ni Catálogos, por lo que CP-004 se cumple. Aun así, un cliente ve una opción con nombre administrativo. Se documenta y no se corrige en esta entrega.
+6. **MOD-12 Dashboard:** se excluyó en la primera entrega y se agregó en esta como módulo obligatorio de la segunda entrega (no es una corrección derivada de las pruebas). Está en `Admin/Dashboard`, solo para Superusuario y Administrador, y muestra con datos actuales de MongoDB la ocupación de los vuelos de los próximos 7 días, las reservas activas, las compras recientes con el total pagado de los últimos 30 días y el estado de la flota. No tiene casos de prueba en esta fase.
+7. Según las instrucciones de la Fase 5, los errores encontrados se documentan aquí y no se corrigen en esta entrega.

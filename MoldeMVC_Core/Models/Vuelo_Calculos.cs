@@ -155,6 +155,22 @@ namespace MoldeMVC_Core.Models
             }
         }
 
+        // ---------- Dashboard (MOD-12) ----------
+
+        // Dias hacia adelante que muestra el dashboard
+        public const int DiasDashboard = 7;
+
+        // Porcentaje de asientos ocupados del vuelo
+        [BsonIgnore]
+        public int PorcentajeOcupacion => CapacidadMaxima == 0 ? 0 : (int)Math.Round(AsientosOcupados * 100.0 / CapacidadMaxima);
+
+        // Porcentaje de asientos ocupados de un grupo de vuelos (ocupados / capacidad total)
+        public static int OcupacionTotal(IEnumerable<Vuelo> vuelos)
+        {
+            var capacidad = vuelos.Sum(v => v.CapacidadMaxima);
+            return capacidad == 0 ? 0 : (int)Math.Round(vuelos.Sum(v => v.AsientosOcupados) * 100.0 / capacidad);
+        }
+
         // Un vuelo cancelado, completado o de una fecha pasada ya no admite reservas
         public bool AdmiteReservas(DateTime hoy)
         {

@@ -17,6 +17,38 @@ namespace AerolineaVip.Pruebas
             return resultados;
         }
 
+        [Fact(DisplayName = "CP-001 · Registro válido: datos completos se aceptan y datos inválidos se informan")]
+        public void CP001_RegistroValido()
+        {
+            // Reglas del formulario de registro (Register.cshtml.cs, InputModel)
+            var valido = new MoldeMVC_Core.Areas.Identity.Pages.Account.RegisterModel.InputModel
+            {
+                Nombres = "María José",
+                Apellidos = "Pérez Torres",
+                UserName = "cliente.prueba",
+                Email = "cliente.prueba@correo.com",
+                Password = "123",
+                ConfirmPassword = "123",
+                Rol = RolesSistema.Pasajero
+            };
+            Assert.Empty(Validar(valido));
+
+            // Contraseñas distintas, correo mal escrito y usuario con caracteres no permitidos
+            var invalido = new MoldeMVC_Core.Areas.Identity.Pages.Account.RegisterModel.InputModel
+            {
+                Nombres = "María José",
+                Apellidos = "Pérez Torres",
+                UserName = "cliente prueba!",
+                Email = "no-es-correo",
+                Password = "123",
+                ConfirmPassword = "456"
+            };
+            var errores = Validar(invalido).Select(r => r.ErrorMessage).ToList();
+            Assert.Contains("Las contraseñas no coinciden.", errores);
+            Assert.Contains("El correo no tiene un formato válido.", errores);
+            Assert.Contains("El usuario solo admite letras, números, punto o guion bajo.", errores);
+        }
+
         [Fact(DisplayName = "CP-014 · Datos obligatorios del pasajero: sin nombres ni documento se informa el error")]
         public void CP014_DatosObligatoriosDelPasajero()
         {

@@ -8,8 +8,8 @@ using MoldeMVC_Core.Utilitarios.Services;
 
 namespace MoldeMVC_Core.Controllers
 {
-    // Panel de accesos (sin indicadores: el dashboard esta excluido de la primera entrega)
-    // y consultas y reportes. Solo roles administrativos.
+    // Panel de accesos, dashboard de indicadores (MOD-12) y consultas y reportes.
+    // Solo roles administrativos.
     [Authorize(Roles = RolesSistema.Superusuario + "," + RolesSistema.Administrador)]
     public class AdminController : Controller
     {
@@ -39,6 +39,56 @@ namespace MoldeMVC_Core.Controllers
                 TempData["Error"] = "No se pudieron cargar los accesos. Intente de nuevo.";
                 return RedirectToAction("Index", "Home");
             }
+        }
+
+        // GET: Admin/Dashboard — indicadores operacionales con los datos actuales de MongoDB (MOD-12)
+        public async Task<IActionResult> Dashboard()
+        {
+            var ahora = AerolineaMongoContext.Ahora();
+            var hoy = AerolineaMongoContext.SoloFecha(ahora);
+            ViewData["Corte"] = ahora.ToString("dd/MM/yyyy HH:mm");
+            ViewData["Dias"] = Vuelo.DiasDashboard;
+            try
+            {
+                // 1. Ocupacion de los vuelos de los proximos dias (sin los cancelados)
+                var filtroVuelos = Builders<Vuelo>.Filter.Gte(v => v.fechaOperacion, hoy)
+                    & Builders<Vuelo>.Filter.Lt(v => v.fechaOperacion, hoy.AddDays(Vuelo.DiasDashboard))
+                    & Builders<Vuelo>.Filter.Ne(v => v.estado, "CANCELADO");
+                var vuelos = await _context.Vuelos.Find(filtroVuelos).SortBy(v => v.fechaOperacion).ThenBy(v => v.frecuencia.horaSalida).ToListAsync();
+                var ocupan = await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.In(a => a.vueloId, vuelos.Select(v => v._id)));
+                Vuelo.CalcularOcupacion(vuelos, ocupan);
+                ViewData["Vuelos"] = vuelos;
+                ViewData["OcupacionTotal"] = Vuelo.OcupacionTotal(vuelos);
+
+                // 2. Reservas activas: pendientes que aun no vencen y confirmadas
+                var filtroPendientes = Builders<Reserva>.Filter.Eq(r => r.estado, "PENDIENTE")
+                    & Builders<Reserva>.Filter.Gt(r => r.fechaExpiracion, ahora);
+                ViewData["ReservasPendientes"] = await _context.Reservas.CountDocumentsAsync(filtroPendientes);
+                ViewData["ReservasConfirmadas"] = await _context.Reservas.CountDocumentsAsync(Builders<Reserva>.Filter.Eq(r => r.estado, "CONFIRMADA"));
+
+                // 3. Compras recientes y total pagado en los ultimos 30 dias
+                var recientes = await _context.Compras.Find(Builders<Compra>.Filter.Empty).SortByDescending(c => c.fechaCompra).Limit(5).ToListAsync();
+                var reservas = await _context.Reservas.Find(Builders<Reserva>.Filter.In(r => r._id, recientes.Select(c => c.reservaId))).ToListAsync();
+                foreach (var c in recientes)
+                {
+                    c.Reserva = reservas.FirstOrDefault(r => r._id == c.reservaId);
+                }
+                ViewData["Compras"] = recientes;
+                var ultimoMes = await _context.Compras.Find(Builders<Compra>.Filter.Gte(c => c.fechaCompra, hoy.AddDays(-30))).ToListAsync();
+                ViewData["TotalPagado"] = Catalogo.Dinero(Compra.TotalPagado(ultimoMes));
+
+                // 4. Estado de la flota
+                var aeronaves = await _context.Aeronaves.Find(Builders<Aeronave>.Filter.Empty).SortBy(a => a.matricula).ToListAsync();
+                ViewData["Aeronaves"] = aeronaves;
+                ViewData["AeronavesDisponibles"] = Aeronave.ContarDisponibles(aeronaves);
+            }
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al cargar el dashboard.");
+                TempData["Error"] = "No se pudieron cargar los indicadores. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
+            return View();
         }
 
         // GET: Admin/Reportes?consulta=ocupacion&desde=2026-11-01&hasta=2026-12-31&rutaId=..&aeronaveId=..&estado=..

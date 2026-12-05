@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using MoldeMVC_Core.Models;
@@ -41,21 +41,27 @@ namespace MoldeMVC_Core.Controllers
         }
         //*************************************************************************************
 
-        public IActionResult Privacy()
+        public async Task<IActionResult> Privacy()
         {
+            // No consulta datos: no hay nada que esperar
+            await Task.CompletedTask;
             return View();
         }
 
         //******************** Acciones publicas para NavBar sin autenticacion ********************
         // Retorna la vista informativa del sistema
-        public IActionResult About()
+        public async Task<IActionResult> About()
         {
+            // No consulta datos: no hay nada que esperar
+            await Task.CompletedTask;
             return View();
         }
 
         // Retorna la vista de informacion de contacto
-        public IActionResult Contact()
+        public async Task<IActionResult> Contact()
         {
+            // No consulta datos: no hay nada que esperar
+            await Task.CompletedTask;
             return View();
         }
         //****************************************************************************************
@@ -91,8 +97,10 @@ namespace MoldeMVC_Core.Controllers
         //************************************************************************
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error()
+        public async Task<IActionResult> Error()
         {
+            // No consulta datos: no hay nada que esperar
+            await Task.CompletedTask;
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
     }

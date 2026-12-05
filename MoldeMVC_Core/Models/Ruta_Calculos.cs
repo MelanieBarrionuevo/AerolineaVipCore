@@ -29,6 +29,17 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string EstadoTexto => activa ? "Activa" : "Inactiva";
 
+        // Color del estado en la lista
+        [BsonIgnore]
+        public string EstadoClase => activa ? "text-bg-success" : "text-bg-secondary";
+
+        // Frecuencias por dia y hora de salida (detalle de la ruta)
+        [BsonIgnore]
+        public List<FrecuenciaRuta> FrecuenciasOrdenadas => frecuencias.OrderBy(f => f.diaSemana).ThenBy(f => f.horaSalida).ToList();
+
+        // Dias que se ofrecen en el formulario (1 = lunes ... 7 = domingo)
+        public static readonly int[] DiasSemana = { 1, 2, 3, 4, 5, 6, 7 };
+
         [BsonIgnore]
         public string DiasTexto => string.Join(", ", frecuencias.Where(f => f.activa).Select(f => f.diaSemana).Distinct().OrderBy(d => d).Select(d => Vuelo.NombreDia(d)));
 
@@ -93,6 +104,37 @@ namespace MoldeMVC_Core.Models
                 .ToList();
         }
 
+        // Reglas al editar una ruta con vuelos: una frecuencia usada no se quita ni cambia de dia u horario,
+        // y no cambian el origen ni el destino. Devuelve los mensajes de error (vacio si todo esta bien)
+        public static List<string> ErroresCambioConVuelos(Ruta original, Ruta nueva, List<Vuelo> vuelos)
+        {
+            var errores = new List<string>();
+            var usadas = vuelos.Select(v => v.frecuencia.idSql).ToHashSet();
+            foreach (var f in original.frecuencias.Where(f => usadas.Contains(f.idSql)))
+            {
+                var cambiada = nueva.frecuencias.FirstOrDefault(x => x.idSql == f.idSql);
+                if (cambiada == null || !cambiada.MismoHorario(f))
+                {
+                    errores.Add("La frecuencia del " + f.DiaTexto.ToLower() + " " + f.HorarioTexto + " tiene vuelos programados: no se puede quitar ni cambiar su horario (puede desactivarla).");
+                }
+            }
+            if (usadas.Count > 0 && (original.origen.aeropuertoId != nueva.origen.aeropuertoId || original.destino.aeropuertoId != nueva.destino.aeropuertoId))
+            {
+                errores.Add("La ruta tiene vuelos: no se puede cambiar su origen ni su destino.");
+            }
+            return errores;
+        }
+
+        // Las frecuencias nuevas (idSql = 0) reciben su idSql desde "siguiente"; luego se normalizan las horas
+        public void NumerarFrecuencias(int siguiente)
+        {
+            foreach (var f in frecuencias.Where(f => f.idSql == 0))
+            {
+                f.idSql = siguiente++;
+            }
+            NormalizarFrecuencias();
+        }
+
         // Horas como en los datos del grupo ("09:00:00") y frecuencias ordenadas
         public void NormalizarFrecuencias()
         {
@@ -112,6 +154,9 @@ namespace MoldeMVC_Core.Models
 
         [BsonIgnore]
         public string HorarioTexto => Vuelo.Hora(horaSalida) + " - " + Vuelo.Hora(horaLlegada);
+
+        [BsonIgnore]
+        public string ActivaTexto => activa ? "Sí" : "No";
 
         // Misma frecuencia (dia y horario) que otra
         public bool MismoHorario(FrecuenciaRuta otra)

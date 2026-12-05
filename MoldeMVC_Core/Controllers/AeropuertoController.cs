@@ -51,8 +51,10 @@ namespace MoldeMVC_Core.Controllers
 
         // GET: Aeropuerto/Create
         [AutorizarPermiso(ModulosSistema.Aeropuertos, AccionesPermiso.Crear)]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
+            // No consulta datos: no hay nada que esperar
+            await Task.CompletedTask;
             return View(new Aeropuerto());
         }
 

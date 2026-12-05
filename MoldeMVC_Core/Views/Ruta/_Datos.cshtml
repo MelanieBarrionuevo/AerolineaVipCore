@@ -19,12 +19,12 @@
         <tr><th>Día</th><th>Horario</th><th>Activa</th></tr>
     </thead>
     <tbody>
-    @foreach (var f in Model.frecuencias.OrderBy(f => f.diaSemana).ThenBy(f => f.horaSalida))
+    @foreach (var f in Model.FrecuenciasOrdenadas)
     {
         <tr>
             <td>@f.DiaTexto</td>
             <td>@f.HorarioTexto</td>
-            <td>@(f.activa ? "Sí" : "No")</td>
+            <td>@f.ActivaTexto</td>
         </tr>
     }
     </tbody>

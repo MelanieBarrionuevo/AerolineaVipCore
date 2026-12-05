@@ -41,8 +41,10 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Rol/Create
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
+            // No consulta datos: no hay nada que esperar
+            await Task.CompletedTask;
             return View();
         }
 

@@ -1,19 +1,11 @@
 ﻿@model IEnumerable<Ruta>
-@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
-@{
-    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
-    var puedeCrear = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Rutas, AccionesPermiso.Crear);
-    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Rutas, AccionesPermiso.Actualizar);
-    var puedeEliminar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.Rutas, AccionesPermiso.Eliminar);
-}
-
 @{
     ViewData["Title"] = "Rutas";
 }
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h1>Rutas y frecuencias</h1>
-    @if (puedeCrear)
+    @if (ViewData["PuedeCrear"] is true)
     {
         <a asp-action="Create" class="btn btn-primary">Nueva ruta</a>
     }
@@ -38,14 +30,14 @@
             <td>@item.Nombre</td>
             <td>@item.DiasTexto</td>
             <td class="text-end">@item.TarifaTexto</td>
-            <td><span class="badge @(item.activa ? "text-bg-success" : "text-bg-secondary")">@item.EstadoTexto</span></td>
+            <td><span class="badge @item.EstadoClase">@item.EstadoTexto</span></td>
             <td class="text-nowrap">
                 <a asp-action="Details" asp-route-id="@item._id">Detalle</a>
-                @if (puedeActualizar)
+                @if (ViewData["PuedeActualizar"] is true)
                 {
                     <span> | </span><a asp-action="Edit" asp-route-id="@item._id">Editar</a>
                 }
-                @if (puedeEliminar)
+                @if (ViewData["PuedeEliminar"] is true)
                 {
                     <span> | </span><a asp-action="Delete" asp-route-id="@item._id">Eliminar</a>
                 }

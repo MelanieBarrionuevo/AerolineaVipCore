@@ -81,8 +81,10 @@ namespace MoldeMVC_Core.Controllers
 
         // GET: Catalogo/Create?tipo=EstadoVuelo
         [AutorizarPermiso(ModulosSistema.Catalogos, AccionesPermiso.Crear)]
-        public IActionResult Create(string? tipo)
+        public async Task<IActionResult> Create(string? tipo)
         {
+            // No consulta datos: no hay nada que esperar
+            await Task.CompletedTask;
             var catalogo = new Catalogo { tipo = tipo ?? "" };
             ViewData["Tipos"] = new SelectList(Catalogo.Tipos, catalogo.tipo);
             ViewData["EstadosVisuales"] = new SelectList(Catalogo.EstadosVisuales, catalogo.estadoVisual);

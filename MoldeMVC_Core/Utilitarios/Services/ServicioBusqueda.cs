@@ -45,6 +45,12 @@ namespace MoldeMVC_Core.Utilitarios.Services
             viewBag.Origenes = new SelectList(aeropuertos.Select(a => new { a.codigoIATA, Texto = a.localidad + " (" + a.codigoIATA + ")" }), "codigoIATA", "Texto", origen);
             viewBag.Destinos = new SelectList(destinos.Select(d => new { d.Destino.codigoIATA, Texto = TextoDestino(d.Destino, d.Escala) }), "codigoIATA", "Texto", destino);
             viewBag.DestinosConDias = destinos;
+            // Destinos de cada origen: la vista los deja en una lista oculta y jQuery filtra el destino
+            // al cambiar el origen (sin pedir datos al servidor)
+            viewBag.DestinosPorOrigen = aeropuertos
+                .SelectMany(a => Ruta.DestinosDesde(rutas, a.codigoIATA)
+                    .Select(d => (Origen: a.codigoIATA, Codigo: d.Destino.codigoIATA, Texto: TextoDestino(d.Destino, d.Escala))))
+                .ToList();
             viewBag.OrigenElegido = aeropuertos.FirstOrDefault(a => a.codigoIATA == origen);
         }
 

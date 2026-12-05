@@ -42,25 +42,6 @@ namespace MoldeMVC_Core.Controllers
             return View();
         }
 
-        // GET: Busqueda/Destinos?origen=UIO  (JSON para filtrar el destino con jQuery)
-        public async Task<IActionResult> Destinos(string? origen)
-        {
-            try
-            {
-                var destinos = Ruta.DestinosDesde(await _busqueda.RutasActivasAsync(), origen);
-                return Json(destinos.Select(d => new
-                {
-                    codigo = d.Destino.codigoIATA,
-                    texto = ServicioBusqueda.TextoDestino(d.Destino, d.Escala)
-                }));
-            }
-            catch (MongoException ex)
-            {
-                _logger.LogError(ex, "Error al consultar los destinos.");
-                return Json(Array.Empty<object>());
-            }
-        }
-
         // ======================= RESULTADOS =======================
 
         // GET: Busqueda/Resultados?origen=UIO&destino=GYE&fecha=2026-12-15&pasajeros=2&horario=Todos

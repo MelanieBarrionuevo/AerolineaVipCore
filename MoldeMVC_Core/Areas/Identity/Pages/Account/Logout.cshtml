@@ -1,21 +1,54 @@
-﻿@page
-@model LogoutModel
-@{
-    ViewData["Title"] = "Log out";
+﻿// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+#nullable disable
+
+using System;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Logging;
+
+namespace MoldeMVC_Core.Areas.Identity.Pages.Account
+{
+public class LogoutModel : PageModel
+{
+private readonly SignInManager<IdentityUser>
+_signInManager;
+private readonly ILogger<LogoutModel>
+_logger;
+
+public LogoutModel(SignInManager<IdentityUser>
+signInManager, ILogger<LogoutModel>
+logger)
+{
+_signInManager = signInManager;
+_logger = logger;
 }
 
-<header>
-    <h1>@ViewData["Title"]</h1>
-    @{
-        if (User.Identity?.IsAuthenticated ?? false)
-        {
-            <form class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Page("/", new { area = "" })" method="post">
-                <button type="submit" class="nav-link btn btn-link text-dark">Click here to Logout</button>
-            </form>
-        }
-        else
-        {
-            <p>You have successfully logged out of the application.</p>
-        }
-    }
-</header>
+public async Task<IActionResult>
+OnPost(string returnUrl = null)
+{
+await _signInManager.SignOutAsync();
+_logger.LogInformation("User logged out.");
+
+// Remover los datos de sesion del usuario
+HttpContext.Session.Remove("UserId");
+HttpContext.Session.Remove("UserName");
+HttpContext.Session.Remove("UserEmail");
+
+
+if (returnUrl != null)
+{
+return LocalRedirect(returnUrl);
+}
+else
+{
+// This needs to be a redirect so that the browser performs a new
+// request and the identity for the user gets updated.
+return RedirectToPage();
+}
+}
+}
+}

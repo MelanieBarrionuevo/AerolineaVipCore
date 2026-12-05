@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using MoldeMVC_Core.Data;
+﻿using MoldeMVC_Core.Data;
 using MoldeMVC_Core.Models;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -13,11 +12,8 @@ namespace MoldeMVC_Core.Utilitarios.Services
     // - Registra el pago simulado y la cancelacion con las mismas reglas del CRUD.
     public class ServicioViaje
     {
-        private const string ClaveReserva = "Viaje.Reserva";
-        private const string ClavePasajeros = "Viaje.Pasajeros";
-
-        // Solo propiedades con set: los calculos ([BsonIgnore] de solo lectura) no se guardan en la sesion
-        private static readonly JsonSerializerOptions OpcionesJson = new() { IgnoreReadOnlyProperties = true };
+        // Prefijo de las variables de sesion del recorrido (asientos y pasajeros elegidos)
+        private const string Prefijo = "Viaje.";
 
         private readonly AerolineaMongoContext _context;
         private readonly IHttpContextAccessor _http;
@@ -35,33 +31,102 @@ namespace MoldeMVC_Core.Utilitarios.Services
         // ======================= SELECCION TEMPORAL EN LA SESION =======================
 
         // La seleccion es una Reserva sin guardar: sus Asignaciones tienen vueloId y numeroAsiento,
-        // y pasajeroId = "1", "2"... (el numero de pasajero hasta que se registren sus datos)
+        // y pasajeroId = "1", "2"... (el numero de pasajero hasta que se registren sus datos).
+        // Se guarda en la sesion campo por campo con SetString / SetInt32 (como en la guia de Sesiones).
         public Reserva? LeerSeleccion()
         {
-            var json = Sesion.GetString(ClaveReserva);
-            return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<Reserva>(json, OpcionesJson);
+            var cantidad = Sesion.GetInt32(Prefijo + "Asientos");
+            if (cantidad == null)
+            {
+                return null;
+            }
+            var seleccion = new Reserva();
+            for (var i = 0; i < cantidad; i++)
+            {
+                seleccion.Asignaciones.Add(new Asignacion
+                {
+                    pasajeroId = Sesion.GetString(Prefijo + "Asiento" + i + ".pasajero") ?? "",
+                    vueloId = Sesion.GetString(Prefijo + "Asiento" + i + ".vuelo") ?? "",
+                    numeroAsiento = Sesion.GetInt32(Prefijo + "Asiento" + i + ".numero") ?? 0
+                });
+            }
+            return seleccion;
         }
 
         public void GuardarSeleccion(Reserva seleccion)
         {
-            Sesion.SetString(ClaveReserva, JsonSerializer.Serialize(seleccion, OpcionesJson));
+            QuitarVariables(Prefijo + "Asiento");
+            Sesion.SetInt32(Prefijo + "Asientos", seleccion.Asignaciones.Count);
+            for (var i = 0; i < seleccion.Asignaciones.Count; i++)
+            {
+                var a = seleccion.Asignaciones[i];
+                Sesion.SetString(Prefijo + "Asiento" + i + ".pasajero", a.pasajeroId);
+                Sesion.SetString(Prefijo + "Asiento" + i + ".vuelo", a.vueloId);
+                Sesion.SetInt32(Prefijo + "Asiento" + i + ".numero", a.numeroAsiento);
+            }
         }
 
+        // Datos escritos de cada pasajero (paso 2), uno por uno
         public List<Pasajero> LeerPasajeros()
         {
-            var json = Sesion.GetString(ClavePasajeros);
-            return string.IsNullOrEmpty(json) ? new List<Pasajero>() : JsonSerializer.Deserialize<List<Pasajero>>(json, OpcionesJson) ?? new();
+            var pasajeros = new List<Pasajero>();
+            var cantidad = Sesion.GetInt32(Prefijo + "Pasajeros") ?? 0;
+            for (var i = 0; i < cantidad; i++)
+            {
+                var clave = Prefijo + "Pasajero" + i + ".";
+                var nacimiento = Sesion.GetString(clave + "fechaNacimiento");
+                pasajeros.Add(new Pasajero
+                {
+                    tipoDocumento = new TipoDocumento
+                    {
+                        codigo = Sesion.GetString(clave + "tipoDocumento") ?? "CEDULA",
+                        descripcion = Sesion.GetString(clave + "tipoDocumentoTexto") ?? ""
+                    },
+                    numeroDocumento = Sesion.GetString(clave + "numeroDocumento") ?? "",
+                    nombres = Sesion.GetString(clave + "nombres") ?? "",
+                    apellidos = Sesion.GetString(clave + "apellidos") ?? "",
+                    // La fecha se guarda como yyyy-MM-dd
+                    fechaNacimiento = DateTime.TryParseExact(nacimiento, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var fecha)
+                        ? DateTime.SpecifyKind(fecha, DateTimeKind.Utc) : null,
+                    // Un dato opcional vacio vuelve como null
+                    correo = string.IsNullOrEmpty(Sesion.GetString(clave + "correo")) ? null : Sesion.GetString(clave + "correo"),
+                    telefono = string.IsNullOrEmpty(Sesion.GetString(clave + "telefono")) ? null : Sesion.GetString(clave + "telefono")
+                });
+            }
+            return pasajeros;
         }
 
         public void GuardarPasajeros(List<Pasajero> pasajeros)
         {
-            Sesion.SetString(ClavePasajeros, JsonSerializer.Serialize(pasajeros, OpcionesJson));
+            QuitarVariables(Prefijo + "Pasajero");
+            Sesion.SetInt32(Prefijo + "Pasajeros", pasajeros.Count);
+            for (var i = 0; i < pasajeros.Count; i++)
+            {
+                var p = pasajeros[i];
+                var clave = Prefijo + "Pasajero" + i + ".";
+                Sesion.SetString(clave + "tipoDocumento", p.tipoDocumento?.codigo ?? "CEDULA");
+                Sesion.SetString(clave + "tipoDocumentoTexto", p.tipoDocumento?.descripcion ?? "");
+                Sesion.SetString(clave + "numeroDocumento", p.numeroDocumento ?? "");
+                Sesion.SetString(clave + "nombres", p.nombres ?? "");
+                Sesion.SetString(clave + "apellidos", p.apellidos ?? "");
+                Sesion.SetString(clave + "fechaNacimiento", p.fechaNacimiento?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "");
+                Sesion.SetString(clave + "correo", p.correo ?? "");
+                Sesion.SetString(clave + "telefono", p.telefono ?? "");
+            }
         }
 
         public void LimpiarSeleccion()
         {
-            Sesion.Remove(ClaveReserva);
-            Sesion.Remove(ClavePasajeros);
+            QuitarVariables(Prefijo);
+        }
+
+        // Quita las variables de sesion que empiezan con el prefijo indicado
+        private void QuitarVariables(string prefijo)
+        {
+            foreach (var clave in Sesion.Keys.Where(k => k.StartsWith(prefijo)).ToList())
+            {
+                Sesion.Remove(clave);
+            }
         }
 
         // ======================= VUELOS Y ASIENTOS =======================

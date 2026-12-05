@@ -180,25 +180,27 @@ $(function () {
         });
     });
 
-    // ---------- Busqueda: el destino se filtra por las rutas activas del origen (JSON) ----------
-    $("select[data-destinos-url]").on("change", function () {
+    // ---------- Busqueda: el destino se filtra por las rutas activas del origen ----------
+    // Los destinos de cada origen vienen en una lista oculta de la misma pagina
+    $("select[data-destinos]").on("change", function () {
         var origen = $(this);
         var form = origen.closest("form");
         var destino = form.find("#destino");
         var boton = form.find("button[type=submit]");
-        $.getJSON(origen.data("destinos-url"), { origen: origen.val() }, function (lista) {
-            destino.empty();
-            if (lista.length === 0) {
-                destino.append($("<option>", { value: "", text: "Sin destinos disponibles" }));
-                boton.prop("disabled", true);
-                return;
-            }
-            destino.append($("<option>", { value: "", text: "Seleccionar destino" }));
-            $.each(lista, function (_, d) {
-                destino.append($("<option>", { value: d.codigo, text: d.texto }));
-            });
-            boton.prop("disabled", false);
+        var lista = $(origen.data("destinos")).find("option").filter(function () {
+            return $(this).attr("data-origen") === origen.val();
         });
+        destino.empty();
+        if (lista.length === 0) {
+            destino.append($("<option>", { value: "", text: "Sin destinos disponibles" }));
+            boton.prop("disabled", true);
+            return;
+        }
+        destino.append($("<option>", { value: "", text: "Seleccionar destino" }));
+        lista.each(function () {
+            destino.append($("<option>", { value: $(this).val(), text: $(this).text() }));
+        });
+        boton.prop("disabled", false);
     });
 
     // ---------- Busqueda: «Limpiar filtros» restablece los valores iniciales sin recargar ----------
@@ -248,9 +250,12 @@ $(function () {
         };
 
         // Seleccion previa (volver del paso 2 o asiento rechazado por el servidor)
-        $.each(selector.data("seleccion") || [], function (_, s) {
-            var boton = selector.find(".cabina-asiento[data-tramo=" + s.t + "][data-numero=" + s.n + "]");
-            if (boton.length) elegidos[s.p + "-" + s.t] = { numero: s.n, codigo: boton.data("codigo") };
+        // Texto "pasajero-tramo-asiento,..." que escribe la vista
+        $.each((selector.attr("data-seleccion") || "").split(","), function (_, texto) {
+            var s = texto.split("-");
+            if (s.length !== 3) return;
+            var boton = selector.find(".cabina-asiento[data-tramo=" + s[1] + "][data-numero=" + s[2] + "]");
+            if (boton.length) elegidos[s[0] + "-" + s[1]] = { numero: parseInt(s[2], 10), codigo: boton.data("codigo") };
         });
 
         selector.on("click", ".cabina-asiento:not(:disabled)", function () {

@@ -3,12 +3,12 @@
     ViewData["Title"] = "Selección de asientos";
     var pasajeros = ViewData["Pasajeros"] as int? ?? 1;
     var seleccion = ViewData["Seleccion"] as Reserva;
-    // Seleccion previa (al volver del paso 2 o si el servidor rechazo un asiento): [{p, t, n}]
-    var previa = seleccion == null ? "[]" : System.Text.Json.JsonSerializer.Serialize(
-        seleccion.Asignaciones.Select(a => new { p = int.Parse(a.pasajeroId), t = Model.FindIndex(v => v._id == a.vueloId) + 1, n = a.numeroAsiento })
-            .Where(x => x.t > 0)
-            // Solo se conservan los asientos que siguen libres
-            .Where(x => Model[x.t - 1].Asientos.Any(s => s.Numero == x.n && !s.Ocupado)));
+    // Seleccion previa (al volver del paso 2 o si el servidor rechazo un asiento): "pasajero-tramo-asiento,..."
+    // Solo se conservan los asientos que siguen libres
+    var previa = seleccion == null ? "" : string.Join(",", seleccion.Asignaciones
+        .Select(a => (p: a.pasajeroId, t: Model.FindIndex(v => v._id == a.vueloId) + 1, n: a.numeroAsiento))
+        .Where(x => x.t > 0 && Model[x.t - 1].Asientos.Any(s => s.Numero == x.n && !s.Ocupado))
+        .Select(x => x.p + "-" + x.t + "-" + x.n));
     var sinAsientos = Model.Any(v => (v.AsientosDisponibles ?? 0) < pasajeros);
 }
 

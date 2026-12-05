@@ -19,6 +19,47 @@ namespace AerolineaVip.Pruebas
             Assert.NotNull(vuelo.ValidarDiaFrecuencia());
         }
 
+        [Fact(DisplayName = "CP-005 · Búsqueda por origen, destino y fecha: devuelve solo los vuelos de esa ruta")]
+        public void CP005_BusquedaPorOrigenDestinoYFecha()
+        {
+            var martes = DatosPrueba.ProximoMartes(DateTime.Today);
+            Assert.Empty(Itinerario.ValidarBusqueda("UIO", "GYE", martes, 2, DateTime.Today));
+
+            var manana = DatosPrueba.Vuelo("B-UIOGYE-1", martes, "UIO", "GYE", "09:00", "10:00");
+            var noche = DatosPrueba.Vuelo("B-UIOGYE-2", martes, "UIO", "GYE", "19:00", "20:00");
+            var otraRuta = DatosPrueba.Vuelo("B-UIOMEC", martes, "UIO", "MEC", "09:00", "10:00");
+            var regreso = DatosPrueba.Vuelo("B-GYEUIO", martes, "GYE", "UIO", "14:00", "15:00");
+
+            var opciones = Itinerario.ArmarOpciones(new[] { manana, noche, otraRuta, regreso }, "UIO", "GYE", false);
+
+            Assert.Equal(2, opciones.Count);
+            Assert.All(opciones, o => Assert.Single(o.tramos));
+            Assert.Contains(opciones, o => o.tramos[0].vueloId == manana._id);
+            Assert.Contains(opciones, o => o.tramos[0].vueloId == noche._id);
+        }
+
+        [Fact(DisplayName = "CP-025 · Reporte de ocupación: disponibles = capacidad - asientos ocupados")]
+        public void CP025_ReporteDeOcupacion()
+        {
+            var dia = new DateTime(2026, 12, 15);
+            var conReservas = DatosPrueba.Vuelo("R-1", dia, "UIO", "GYE");
+            var vacio = DatosPrueba.Vuelo("R-2", dia, "GYE", "UIO", "14:00", "15:00");
+            var ocupan = new List<Asignacion>
+            {
+                DatosPrueba.Asiento(conReservas, 1, "ANA", "CONFIRMADA"),
+                DatosPrueba.Asiento(conReservas, 2, "LUIS", "PENDIENTE"),
+                DatosPrueba.Asiento(conReservas, 3, "EVA", "CONFIRMADA")
+            };
+
+            Vuelo.CalcularOcupacion(new[] { conReservas, vacio }, ocupan);
+
+            Assert.Equal(7, conReservas.Capacidad);
+            Assert.Equal(3, conReservas.AsientosOcupados);
+            Assert.Equal(4, conReservas.AsientosDisponibles);
+            Assert.Equal(0, vacio.AsientosOcupados);
+            Assert.Equal(7, vacio.AsientosDisponibles);
+        }
+
         [Fact(DisplayName = "PU-02 · Validación de itinerario: un vuelo en su día de operación sí es válido")]
         public void PU02_DiaDeOperacionValido()
         {

@@ -38,10 +38,19 @@ Las **pruebas de integración** (`PruebasIntegracion.cs`) levantan la aplicació
 
 | ID | Escenario | Resultado |
 |---|---|---|
+| CP-005 | Búsqueda por origen, destino y fecha (Alta) — `CP005_BusquedaPorOrigenDestinoYFecha`, `CP005_BusquedaValida` | ✅ Aprobado |
 | CP-007 | Verificación de horarios | ✅ Aprobado |
 | CP-014 | Datos obligatorios del pasajero | ✅ Aprobado |
+| CP-016 | Consulta de reservas propias (Alta) — `CP016_ConsultaDeReservasPropias` | ✅ Aprobado |
 | CP-019 | Cancelación libera los asientos | ✅ Aprobado |
 | CP-020 | Check-in válido | ✅ Aprobado |
+| CP-022 | Consulta de comprobante (Alta) — `CP022_ConsultaDeComprobante` | ✅ Aprobado |
+| CP-023 | Asistencia desde counter (Alta) — `CP023_AsistenciaDesdeCounter` | ✅ Aprobado |
+| CP-024 | Gestión administrativa (Alta) — `CP024_GestionAdministrativa` | ✅ Aprobado |
+| CP-025 | Reporte de ocupación (Media) — `CP025_ReporteDeOcupacion`, `CP025_ReporteDeOcupacionEnServidor` | ✅ Aprobado |
+| CP-029 | Diseño adaptable (Alta) — manual: escritorio, tablet y móvil | ✅ Aprobado (manual, ver informe) |
+| CP-030 | Accesibilidad básica (Media) — manual: teclado y etiquetas | ✅ Aprobado (manual, ver informe) |
+| CP-032 | Trazabilidad (Alta) — RF-049 | ❌ Rechazado (ver nota 7) |
 | RF-017 | Pasajero repetido en el mismo vuelo | ✅ Aprobado |
 | MOD-03 | Colores del mapa de asientos | ✅ Aprobado |
 
@@ -58,7 +67,9 @@ Las **pruebas de integración** (`PruebasIntegracion.cs`) levantan la aplicació
 | PU-07 | Permisos | ✅ Aprobado |
 | PU-08 | Validación de datos | ✅ Aprobado |
 
-**Total: 36 pruebas ejecutadas, 36 aprobadas, 0 rechazadas.**
+**Total xUnit: 44 pruebas ejecutadas, 44 aprobadas, 0 rechazadas.**
+
+**Manuales:** CP-001 (creación real de la cuenta), CP-013 (dos navegadores), CP-029, CP-030 y CP-031, con evidencia en el informe. **Rechazado:** CP-032.
 
 ## Notas
 
@@ -68,4 +79,5 @@ Las **pruebas de integración** (`PruebasIntegracion.cs`) levantan la aplicació
 4. **CP-001:** las pruebas xUnit validan las reglas del formulario de registro y que el registro público solo ofrece el rol Pasajero; no crean cuentas. La creación real de la cuenta se verifica a mano (registrar un usuario nuevo e iniciar sesión con él) y se adjunta la captura en el informe.
 5. **Menú «Administración» visible para clientes — observación:** el rol Pasajero recibe en `RolesUsuarios.cs` los permisos `Vuelos.Ver` e `Itinerarios.Ver`. Por eso `cliente1` y `cliente2` ven el menú «Administración» con «Vuelos» e «Itinerarios» y pueden abrir esos listados en modo consulta. No pueden crear, editar ni eliminar (esas acciones exigen otros permisos) y siguen sin acceso a Panel, Usuarios, Roles, Permisos ni Catálogos, por lo que CP-004 se cumple. Aun así, un cliente ve una opción con nombre administrativo. Se documenta y no se corrige en esta entrega.
 6. **MOD-12 Dashboard:** se excluyó en la primera entrega y se agregó en esta como módulo obligatorio de la segunda entrega (no es una corrección derivada de las pruebas). Está en `Admin/Dashboard`, solo para Superusuario y Administrador, y muestra con datos actuales de MongoDB la ocupación de los vuelos de los próximos 7 días, las reservas activas, las compras recientes con el total pagado de los últimos 30 días y el estado de la flota. No tiene casos de prueba en esta fase.
-7. Según las instrucciones de la Fase 5, los errores encontrados se documentan aquí y no se corrigen en esta entrega.
+7. **CP-032 Trazabilidad — rechazado:** RF-049 pide registrar quién hizo cada operación importante y cuándo. El sistema no tiene una colección de auditoría en MongoDB ni un registro equivalente, así que la trazabilidad no se puede verificar. Según la Fase 5, se documenta como rechazado y no se corrige en esta entrega.
+8. Según las instrucciones de la Fase 5, los errores encontrados se documentan aquí y no se corrigen en esta entrega.

@@ -201,45 +201,55 @@ namespace MoldeMVC_Core.Controllers
 
                 if (ModelState.IsValid)
                 {
-                    asignacion._id = ObjectId.GenerateNewId().ToString();
-                    asignacion.idSql = await _context.SiguienteIdSqlAsync(_context.Asignaciones);
-                    asignacion.fechaAsignacion = AerolineaMongoContext.Ahora();
-                    asignacion.checkIn = null;
-                    await _context.Asignaciones.InsertOneAsync(asignacion);
-                    return RedirectToAction("Details", "Reserva", new { id = asignacion.reservaId });
+                    try
+                    {
+                        asignacion._id = ObjectId.GenerateNewId().ToString();
+                        asignacion.idSql = await _context.SiguienteIdSqlAsync(_context.Asignaciones);
+                        asignacion.fechaAsignacion = AerolineaMongoContext.Ahora();
+                        asignacion.checkIn = null;
+                        await _context.Asignaciones.InsertOneAsync(asignacion);
+                        return RedirectToAction("Details", "Reserva", new { id = asignacion.reservaId });
+                    }
+                    catch (MongoWriteException ex)
+                    {
+                        ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
+                    }
                 }
+
+                // Se vuelve a mostrar el formulario con sus listas
+                var listaReservas = await _context.Reservas
+                    .Find(Builders<Reserva>.Filter.Eq(r => r.estado, "PENDIENTE") | Builders<Reserva>.Filter.Eq("_id", Asignacion.ObjectIdSeguro(asignacion.reservaId)))
+                    .SortByDescending(r => r.idSql)
+                    .ToListAsync();
+                var listaVuelos = await _context.Vuelos
+                    .Find((Builders<Vuelo>.Filter.Gte(v => v.fechaOperacion, AerolineaMongoContext.SoloFecha(DateTime.Today)) & Builders<Vuelo>.Filter.Ne(v => v.aeronave, null)
+                            & Builders<Vuelo>.Filter.In(v => v.estado, new[] { "PROGRAMADO", "CONFIRMADO" }))
+                        | Builders<Vuelo>.Filter.Eq("_id", Asignacion.ObjectIdSeguro(asignacion.vueloId)))
+                    .Sort(Builders<Vuelo>.Sort.Ascending(v => v.fechaOperacion).Ascending(v => v.frecuencia.horaSalida))
+                    .ToListAsync();
+                var listaPasajeros = await _context.Pasajeros.Find(Builders<Pasajero>.Filter.Empty).SortBy(p => p.apellidos).ToListAsync();
+                var vueloElegido = listaVuelos.FirstOrDefault(v => v._id == asignacion.vueloId);
+                var aeronaveElegida = vueloElegido?.aeronave == null ? null : await _context.Aeronaves
+                    .Find(AerolineaMongoContext.FiltroId<Aeronave>(vueloElegido.aeronave.aeronaveId))
+                    .FirstOrDefaultAsync();
+                var asientosOcupados = vueloElegido == null ? new HashSet<int>()
+                    : (await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.Eq(a => a.vueloId, vueloElegido._id)))
+                        .Select(a => a.numeroAsiento).ToHashSet();
+
+                ViewData["Reservas"] = new SelectList(listaReservas, "_id", "Texto", asignacion.reservaId);
+                ViewData["Vuelos"] = new SelectList(listaVuelos, "_id", "Texto", asignacion.vueloId);
+                ViewData["Pasajeros"] = new SelectList(listaPasajeros, "_id", "Texto", asignacion.pasajeroId);
+                ViewData["Estados"] = new SelectList(await _context.ObtenerCatalogoAsync("EstadoAsignacion"), "codigo", "descripcion", asignacion.estado);
+                ViewData["Asientos"] = Asignacion.OpcionesAsientos(aeronaveElegida, asientosOcupados, asignacion.numeroAsiento);
+                return View(asignacion);
             }
-            catch (MongoWriteException ex)
+            catch (MongoException ex)
             {
-                ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
+                // Falla al consultar la base: mensaje sin detalles tecnicos
+                _logger.LogError(ex, "Error al registrar la asignacion.");
+                TempData["Error"] = "No se pudo registrar la asignación. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
             }
-
-            // Se vuelve a mostrar el formulario con sus listas
-            var listaReservas = await _context.Reservas
-                .Find(Builders<Reserva>.Filter.Eq(r => r.estado, "PENDIENTE") | Builders<Reserva>.Filter.Eq("_id", Asignacion.ObjectIdSeguro(asignacion.reservaId)))
-                .SortByDescending(r => r.idSql)
-                .ToListAsync();
-            var listaVuelos = await _context.Vuelos
-                .Find((Builders<Vuelo>.Filter.Gte(v => v.fechaOperacion, AerolineaMongoContext.SoloFecha(DateTime.Today)) & Builders<Vuelo>.Filter.Ne(v => v.aeronave, null)
-                        & Builders<Vuelo>.Filter.In(v => v.estado, new[] { "PROGRAMADO", "CONFIRMADO" }))
-                    | Builders<Vuelo>.Filter.Eq("_id", Asignacion.ObjectIdSeguro(asignacion.vueloId)))
-                .Sort(Builders<Vuelo>.Sort.Ascending(v => v.fechaOperacion).Ascending(v => v.frecuencia.horaSalida))
-                .ToListAsync();
-            var listaPasajeros = await _context.Pasajeros.Find(Builders<Pasajero>.Filter.Empty).SortBy(p => p.apellidos).ToListAsync();
-            var vueloElegido = listaVuelos.FirstOrDefault(v => v._id == asignacion.vueloId);
-            var aeronaveElegida = vueloElegido?.aeronave == null ? null : await _context.Aeronaves
-                .Find(AerolineaMongoContext.FiltroId<Aeronave>(vueloElegido.aeronave.aeronaveId))
-                .FirstOrDefaultAsync();
-            var asientosOcupados = vueloElegido == null ? new HashSet<int>()
-                : (await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.Eq(a => a.vueloId, vueloElegido._id)))
-                    .Select(a => a.numeroAsiento).ToHashSet();
-
-            ViewData["Reservas"] = new SelectList(listaReservas, "_id", "Texto", asignacion.reservaId);
-            ViewData["Vuelos"] = new SelectList(listaVuelos, "_id", "Texto", asignacion.vueloId);
-            ViewData["Pasajeros"] = new SelectList(listaPasajeros, "_id", "Texto", asignacion.pasajeroId);
-            ViewData["Estados"] = new SelectList(await _context.ObtenerCatalogoAsync("EstadoAsignacion"), "codigo", "descripcion", asignacion.estado);
-            ViewData["Asientos"] = Asignacion.OpcionesAsientos(aeronaveElegida, asientosOcupados, asignacion.numeroAsiento);
-            return View(asignacion);
         }
 
         // ======================= EDITAR =======================
@@ -291,31 +301,31 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,reservaId,vueloId,pasajeroId,numeroAsiento,importeTramo,estado")] Asignacion asignacion)
         {
-            var original = await _context.Asignaciones
-                .Find(AerolineaMongoContext.FiltroId<Asignacion>(id))
-                .FirstOrDefaultAsync();
-            if (id != asignacion._id || original == null)
-            {
-                return NotFound();
-            }
-
-            asignacion.reservaId = original.reservaId;
-            asignacion.vueloId = original.vueloId;
-            asignacion.pasajeroId = original.pasajeroId;
-
-            var reserva = await _context.Reservas.Find(AerolineaMongoContext.FiltroId<Reserva>(asignacion.reservaId)).FirstOrDefaultAsync();
-            var vuelo = await _context.Vuelos.Find(AerolineaMongoContext.FiltroId<Vuelo>(asignacion.vueloId)).FirstOrDefaultAsync();
-            var pasajero = await _context.Pasajeros.Find(AerolineaMongoContext.FiltroId<Pasajero>(asignacion.pasajeroId)).FirstOrDefaultAsync();
-            var aeronave = vuelo?.aeronave == null ? null : await _context.Aeronaves
-                .Find(AerolineaMongoContext.FiltroId<Aeronave>(vuelo.aeronave.aeronaveId))
-                .FirstOrDefaultAsync();
-            // Asientos que ocupan inventario en el vuelo, sin contar esta misma asignacion
-            var ocupados = (await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.Eq(a => a.vueloId, asignacion.vueloId)))
-                .Where(a => a._id != original._id)
-                .ToList();
-
             try
             {
+                var original = await _context.Asignaciones
+                    .Find(AerolineaMongoContext.FiltroId<Asignacion>(id))
+                    .FirstOrDefaultAsync();
+                if (id != asignacion._id || original == null)
+                {
+                    return NotFound();
+                }
+
+                asignacion.reservaId = original.reservaId;
+                asignacion.vueloId = original.vueloId;
+                asignacion.pasajeroId = original.pasajeroId;
+
+                var reserva = await _context.Reservas.Find(AerolineaMongoContext.FiltroId<Reserva>(asignacion.reservaId)).FirstOrDefaultAsync();
+                var vuelo = await _context.Vuelos.Find(AerolineaMongoContext.FiltroId<Vuelo>(asignacion.vueloId)).FirstOrDefaultAsync();
+                var pasajero = await _context.Pasajeros.Find(AerolineaMongoContext.FiltroId<Pasajero>(asignacion.pasajeroId)).FirstOrDefaultAsync();
+                var aeronave = vuelo?.aeronave == null ? null : await _context.Aeronaves
+                    .Find(AerolineaMongoContext.FiltroId<Aeronave>(vuelo.aeronave.aeronaveId))
+                    .FirstOrDefaultAsync();
+                // Asientos que ocupan inventario en el vuelo, sin contar esta misma asignacion
+                var ocupados = (await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.Eq(a => a.vueloId, asignacion.vueloId)))
+                    .Where(a => a._id != original._id)
+                    .ToList();
+
                 var estadosQueOcupan = await _context.EstadosQueOcupanAsync();
                 var motivo = Asignacion.MotivoNoCambiarEstado(original.estado, asignacion.estado, estadosQueOcupan);
                 if (motivo != null)
@@ -353,24 +363,34 @@ namespace MoldeMVC_Core.Controllers
 
                 if (ModelState.IsValid)
                 {
-                    asignacion.idSql = original.idSql;
-                    asignacion.fechaAsignacion = original.fechaAsignacion;
-                    asignacion.checkIn = original.checkIn;
-                    await _context.Asignaciones.ReplaceOneAsync(AerolineaMongoContext.FiltroId<Asignacion>(id), asignacion);
-                    return RedirectToAction("Details", "Reserva", new { id = asignacion.reservaId });
+                    try
+                    {
+                        asignacion.idSql = original.idSql;
+                        asignacion.fechaAsignacion = original.fechaAsignacion;
+                        asignacion.checkIn = original.checkIn;
+                        await _context.Asignaciones.ReplaceOneAsync(AerolineaMongoContext.FiltroId<Asignacion>(id), asignacion);
+                        return RedirectToAction("Details", "Reserva", new { id = asignacion.reservaId });
+                    }
+                    catch (MongoWriteException ex)
+                    {
+                        ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
+                    }
                 }
-            }
-            catch (MongoWriteException ex)
-            {
-                ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
-            }
 
-            ViewData["ReservaTexto"] = reserva?.Texto;
-            ViewData["VueloTexto"] = vuelo?.Texto;
-            ViewData["PasajeroTexto"] = pasajero?.Texto;
-            ViewData["Estados"] = new SelectList(await _context.ObtenerCatalogoAsync("EstadoAsignacion"), "codigo", "descripcion", asignacion.estado);
-            ViewData["Asientos"] = Asignacion.OpcionesAsientos(aeronave, ocupados.Select(a => a.numeroAsiento).ToHashSet(), asignacion.numeroAsiento);
-            return View(asignacion);
+                ViewData["ReservaTexto"] = reserva?.Texto;
+                ViewData["VueloTexto"] = vuelo?.Texto;
+                ViewData["PasajeroTexto"] = pasajero?.Texto;
+                ViewData["Estados"] = new SelectList(await _context.ObtenerCatalogoAsync("EstadoAsignacion"), "codigo", "descripcion", asignacion.estado);
+                ViewData["Asientos"] = Asignacion.OpcionesAsientos(aeronave, ocupados.Select(a => a.numeroAsiento).ToHashSet(), asignacion.numeroAsiento);
+                return View(asignacion);
+            }
+            catch (MongoException ex)
+            {
+                // Falla al consultar la base: mensaje sin detalles tecnicos
+                _logger.LogError(ex, "Error al actualizar la asignacion.");
+                TempData["Error"] = "No se pudo actualizar la asignación. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // ======================= ELIMINAR =======================
@@ -407,16 +427,15 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
         {
-            var asignacion = await _context.Asignaciones
-                .Find(AerolineaMongoContext.FiltroId<Asignacion>(id))
-                .FirstOrDefaultAsync();
-            if (asignacion == null)
-            {
-                return NotFound();
-            }
-
             try
             {
+                var asignacion = await _context.Asignaciones
+                    .Find(AerolineaMongoContext.FiltroId<Asignacion>(id))
+                    .FirstOrDefaultAsync();
+                if (asignacion == null)
+                {
+                    return NotFound();
+                }
                 if (asignacion.estado == "CONFIRMADA" || asignacion.checkIn != null)
                 {
                     asignacion.Reserva = await _context.Reservas.Find(AerolineaMongoContext.FiltroId<Reserva>(asignacion.reservaId)).FirstOrDefaultAsync();
@@ -428,11 +447,12 @@ namespace MoldeMVC_Core.Controllers
                 await _context.Asignaciones.DeleteOneAsync(AerolineaMongoContext.FiltroId<Asignacion>(id));
                 return RedirectToAction("Details", "Reserva", new { id = asignacion.reservaId });
             }
-            catch (MongoException)
+            catch (MongoException ex)
             {
                 // Mensaje sin detalles tecnicos
-                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
-                return View("Delete", asignacion);
+                _logger.LogError(ex, "Error al eliminar la asignacion.");
+                TempData["Error"] = "No se pudo eliminar el registro. Intente de nuevo.";
+                return RedirectToAction(nameof(Delete), new { id });
             }
         }
 

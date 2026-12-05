@@ -40,6 +40,9 @@ namespace MoldeMVC_Core.Models
         public string DiaTexto => NombreDia(frecuencia?.diaSemana ?? 0);
 
         [BsonIgnore]
+        public string SalidaTexto => Salida.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        [BsonIgnore]
         public string HorarioTexto => frecuencia == null ? "" : Hora(frecuencia.horaSalida) + " - " + Hora(frecuencia.horaLlegada);
 
         // Texto corto para listas desplegables: "15/12/2026 09:00 UIO → GYE"

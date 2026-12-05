@@ -29,6 +29,28 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public PagoCompra? UltimoPago => pagos.OrderBy(p => p.fechaPago).LastOrDefault();
 
+        // Pago que se muestra en el comprobante: el aprobado, o el ultimo registrado
+        [BsonIgnore]
+        public PagoCompra? PagoComprobante => pagos.FirstOrDefault(p => p.estado == "APROBADO") ?? UltimoPago;
+
+        // Comprobante de la compra con ese numero (null si no existe)
+        public ComprobanteCompra? Comprobante(string? numero)
+        {
+            return comprobantes.FirstOrDefault(c => c.numero == numero);
+        }
+
+        // Cliente del comprobante desde AspNetUsers: nombres y apellidos del registro (claims) o el usuario, y el correo
+        public static string NombreCliente(Microsoft.AspNetCore.Identity.IdentityUser? usuario, IList<System.Security.Claims.Claim> claims)
+        {
+            if (usuario == null)
+            {
+                return "Usuario de la reserva";
+            }
+            var nombre = (claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.GivenName)?.Value + " " +
+                          claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Surname)?.Value).Trim();
+            return (string.IsNullOrEmpty(nombre) ? usuario.UserName : nombre) + " · " + usuario.Email;
+        }
+
         // Comprobante de confirmacion emitido (si existe)
         [BsonIgnore]
         public ComprobanteCompra? ConfirmacionEmitida => comprobantes.FirstOrDefault(c => c.tipo == "CONFIRMACION" && c.estado == "EMITIDO");
@@ -177,6 +199,10 @@ namespace MoldeMVC_Core.Models
     // ======================================================================
     public partial class PagoCompra
     {
+        // "VISA **** 1111 · OP-000123" (comprobante)
+        [BsonIgnore]
+        public string TarjetaTexto => marcaTarjeta + " **** " + ultimosCuatroDigitos + " · " + codigoOperacion;
+
         // "tarjeta credito · VISA **** 1111"
         [BsonIgnore]
         public string MetodoTexto => metodoPago.Replace("_", " ").ToLower() + " · " + marcaTarjeta + " **** " + ultimosCuatroDigitos;
@@ -192,6 +218,9 @@ namespace MoldeMVC_Core.Models
 
         [BsonIgnore]
         public string FechaTexto => fechaEmision.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+        [BsonIgnore]
+        public string FechaHoraTexto => fechaEmision.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
         // La confirmacion no lleva importe en la lista (se muestra «—»)
         [BsonIgnore]

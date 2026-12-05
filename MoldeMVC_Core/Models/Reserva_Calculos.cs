@@ -261,6 +261,44 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string? DocumentoCheckIn => Asignaciones.FirstOrDefault()?.Pasajero?.numeroDocumento;
 
+        // Datos del codigo y del documento del paso 1 del check-in (las mismas reglas que jQuery).
+        // Devuelve los errores por campo (vacio si todo esta bien)
+        public static Dictionary<string, string> ValidarBusquedaCheckIn(string? codigoReserva, string? documento)
+        {
+            var errores = new Dictionary<string, string>();
+            if (string.IsNullOrWhiteSpace(codigoReserva) || !System.Text.RegularExpressions.Regex.IsMatch(codigoReserva.Trim().ToUpper(), "^RV[0-9]{8}$"))
+            {
+                errores["codigoReserva"] = "Use el formato RV seguido de 8 dígitos.";
+            }
+            if (string.IsNullOrWhiteSpace(documento) || documento.Trim().Length < 5 || documento.Trim().Length > 20)
+            {
+                errores["documento"] = "Ingrese el documento del pasajero (5 a 20 caracteres).";
+            }
+            return errores;
+        }
+
+        // Asientos que pueden hacer el check-in ahora
+        public List<Asignacion> AsignacionesElegibles(DateTime ahora)
+        {
+            return Asignaciones.Where(a => a.MotivoNoCheckIn(this, a.Vuelo, ahora) == null).ToList();
+        }
+
+        // Id del primer asiento elegible (lleva la regla jQuery "al menos un pasajero")
+        public string? PrimerElegibleId(DateTime ahora)
+        {
+            return AsignacionesElegibles(ahora).FirstOrDefault()?._id;
+        }
+
+        public bool EsElegible(Asignacion asignacion, DateTime ahora)
+        {
+            return asignacion.MotivoNoCheckIn(this, asignacion.Vuelo, ahora) == null;
+        }
+
+        public bool HayElegibles(DateTime ahora)
+        {
+            return AsignacionesElegibles(ahora).Count > 0;
+        }
+
         // Numero de tramo (1, 2...) del vuelo de un asiento
         public int NumeroTramo(Asignacion asignacion)
         {

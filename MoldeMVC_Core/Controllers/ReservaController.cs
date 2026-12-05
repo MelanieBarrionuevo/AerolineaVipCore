@@ -149,23 +149,33 @@ namespace MoldeMVC_Core.Controllers
                 }
                 if (ModelState.IsValid)
                 {
-                    reserva._id = ObjectId.GenerateNewId().ToString();
-                    reserva.idSql = await _context.SiguienteIdSqlAsync(_context.Reservas);
-                    reserva.codigoReserva = Reserva.Codigo(reserva.idSql);
-                    reserva.fechaCreacion = AerolineaMongoContext.Ahora();
-                    reserva.fechaExpiracion = DateTime.SpecifyKind(reserva.fechaExpiracion!.Value, DateTimeKind.Utc);
-                    await _context.Reservas.InsertOneAsync(reserva);
-                    return RedirectToAction(nameof(Details), new { id = reserva._id });
+                    try
+                    {
+                        reserva._id = ObjectId.GenerateNewId().ToString();
+                        reserva.idSql = await _context.SiguienteIdSqlAsync(_context.Reservas);
+                        reserva.codigoReserva = Reserva.Codigo(reserva.idSql);
+                        reserva.fechaCreacion = AerolineaMongoContext.Ahora();
+                        reserva.fechaExpiracion = DateTime.SpecifyKind(reserva.fechaExpiracion!.Value, DateTimeKind.Utc);
+                        await _context.Reservas.InsertOneAsync(reserva);
+                        return RedirectToAction(nameof(Details), new { id = reserva._id });
+                    }
+                    catch (MongoWriteException ex)
+                    {
+                        ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
+                    }
                 }
-            }
-            catch (MongoWriteException ex)
-            {
-                ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
-            }
 
-            ViewData["Usuarios"] = new SelectList(await EntityFrameworkQueryableExtensions.ToListAsync(_userManager.Users.OrderBy(u => u.UserName)), "Id", "UserName", reserva.usuarioId);
-            ViewData["Estados"] = new SelectList(await _context.ObtenerCatalogoAsync("EstadoReserva"), "codigo", "descripcion", reserva.estado);
-            return View(reserva);
+                ViewData["Usuarios"] = new SelectList(await EntityFrameworkQueryableExtensions.ToListAsync(_userManager.Users.OrderBy(u => u.UserName)), "Id", "UserName", reserva.usuarioId);
+                ViewData["Estados"] = new SelectList(await _context.ObtenerCatalogoAsync("EstadoReserva"), "codigo", "descripcion", reserva.estado);
+                return View(reserva);
+            }
+            catch (MongoException ex)
+            {
+                // Falla al consultar la base: mensaje sin detalles tecnicos
+                _logger.LogError(ex, "Error al registrar la reserva.");
+                TempData["Error"] = "No se pudo registrar la reserva. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // ======================= EDITAR =======================
@@ -201,16 +211,16 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,usuarioId,fechaExpiracion,estado")] Reserva reserva)
         {
-            var original = await _context.Reservas
-                .Find(AerolineaMongoContext.FiltroId<Reserva>(id))
-                .FirstOrDefaultAsync();
-            if (id != reserva._id || original == null)
-            {
-                return NotFound();
-            }
-
             try
             {
+                var original = await _context.Reservas
+                    .Find(AerolineaMongoContext.FiltroId<Reserva>(id))
+                    .FirstOrDefaultAsync();
+                if (id != reserva._id || original == null)
+                {
+                    return NotFound();
+                }
+
                 // Transiciones aprobadas (logica en Reserva_Calculos)
                 if (!Reserva.EstadosPermitidos(original.estado).Contains(reserva.estado))
                 {
@@ -224,34 +234,44 @@ namespace MoldeMVC_Core.Controllers
                 }
                 if (ModelState.IsValid)
                 {
-                    // Lo que no se edita se toma de la base
-                    original.fechaExpiracion = reserva.estado == "CONFIRMADA" ? null
-                        : reserva.fechaExpiracion == null ? original.fechaExpiracion
-                        : DateTime.SpecifyKind(reserva.fechaExpiracion.Value, DateTimeKind.Utc);
-                    var estadoAnterior = original.estado;
-                    original.estado = reserva.estado;
-                    await _context.Reservas.ReplaceOneAsync(AerolineaMongoContext.FiltroId<Reserva>(id), original);
-
-                    // 18.1: cancelar o expirar libera los asientos; confirmar los ocupa
-                    var estadoAsignaciones = Reserva.EstadoAsignaciones(original.estado);
-                    if (estadoAnterior != original.estado && estadoAsignaciones != null)
+                    try
                     {
-                        var estadosQueOcupan = await _context.EstadosQueOcupanAsync();
-                        await _context.Asignaciones.UpdateManyAsync(
-                            Builders<Asignacion>.Filter.Eq(a => a.reservaId, id) & Builders<Asignacion>.Filter.In(a => a.estado, estadosQueOcupan),
-                            Builders<Asignacion>.Update.Set(a => a.estado, estadoAsignaciones));
-                    }
-                    return RedirectToAction(nameof(Details), new { id });
-                }
-            }
-            catch (MongoWriteException ex)
-            {
-                ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
-            }
+                        // Lo que no se edita se toma de la base
+                        original.fechaExpiracion = reserva.estado == "CONFIRMADA" ? null
+                            : reserva.fechaExpiracion == null ? original.fechaExpiracion
+                            : DateTime.SpecifyKind(reserva.fechaExpiracion.Value, DateTimeKind.Utc);
+                        var estadoAnterior = original.estado;
+                        original.estado = reserva.estado;
+                        await _context.Reservas.ReplaceOneAsync(AerolineaMongoContext.FiltroId<Reserva>(id), original);
 
-            ViewData["Estados"] = new SelectList(Reserva.EstadosElegibles(await _context.ObtenerCatalogoAsync("EstadoReserva"), original.estado), "codigo", "descripcion", reserva.estado);
-            ViewData["EstadoActual"] = original.estado;
-            return View(reserva);
+                        // 18.1: cancelar o expirar libera los asientos; confirmar los ocupa
+                        var estadoAsignaciones = Reserva.EstadoAsignaciones(original.estado);
+                        if (estadoAnterior != original.estado && estadoAsignaciones != null)
+                        {
+                            var estadosQueOcupan = await _context.EstadosQueOcupanAsync();
+                            await _context.Asignaciones.UpdateManyAsync(
+                                Builders<Asignacion>.Filter.Eq(a => a.reservaId, id) & Builders<Asignacion>.Filter.In(a => a.estado, estadosQueOcupan),
+                                Builders<Asignacion>.Update.Set(a => a.estado, estadoAsignaciones));
+                        }
+                        return RedirectToAction(nameof(Details), new { id });
+                    }
+                    catch (MongoWriteException ex)
+                    {
+                        ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
+                    }
+                }
+
+                ViewData["Estados"] = new SelectList(Reserva.EstadosElegibles(await _context.ObtenerCatalogoAsync("EstadoReserva"), original.estado), "codigo", "descripcion", reserva.estado);
+                ViewData["EstadoActual"] = original.estado;
+                return View(reserva);
+            }
+            catch (MongoException ex)
+            {
+                // Falla al consultar la base: mensaje sin detalles tecnicos
+                _logger.LogError(ex, "Error al actualizar la reserva.");
+                TempData["Error"] = "No se pudo actualizar la reserva. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // ======================= ELIMINAR =======================
@@ -286,16 +306,15 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
         {
-            var reserva = await _context.Reservas
-                .Find(AerolineaMongoContext.FiltroId<Reserva>(id))
-                .FirstOrDefaultAsync();
-            if (reserva == null)
-            {
-                return NotFound();
-            }
-
             try
             {
+                var reserva = await _context.Reservas
+                    .Find(AerolineaMongoContext.FiltroId<Reserva>(id))
+                    .FirstOrDefaultAsync();
+                if (reserva == null)
+                {
+                    return NotFound();
+                }
                 if (await _context.Asignaciones.Find(a => a.reservaId == id).AnyAsync() || await _context.Compras.Find(c => c.reservaId == id).AnyAsync())
                 {
                     reserva.UsuarioTexto = Reserva.NombreUsuario(await _userManager.FindByIdAsync(reserva.usuarioId), reserva.usuarioId);
@@ -305,11 +324,12 @@ namespace MoldeMVC_Core.Controllers
                 await _context.Reservas.DeleteOneAsync(AerolineaMongoContext.FiltroId<Reserva>(id));
                 return RedirectToAction(nameof(Index));
             }
-            catch (MongoException)
+            catch (MongoException ex)
             {
                 // Mensaje sin detalles tecnicos
-                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
-                return View("Delete", reserva);
+                _logger.LogError(ex, "Error al eliminar la reserva.");
+                TempData["Error"] = "No se pudo eliminar el registro. Intente de nuevo.";
+                return RedirectToAction(nameof(Delete), new { id });
             }
         }
     }

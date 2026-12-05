@@ -109,6 +109,18 @@ namespace MoldeMVC_Core.Models
             return null;
         }
 
+        // Color del texto de elegibilidad (verde si puede o ya hizo el check-in)
+        public static string ClaseElegibilidad(string texto)
+        {
+            return texto == "Elegible" || texto == "Check-in completado" ? "text-bg-success" : "text-bg-secondary";
+        }
+
+        // Mensaje de los check-in registrados: "Check-in completado para X en VIP00001."
+        public static string MensajeCheckIn(List<Asignacion> registrados)
+        {
+            return string.Join(" ", registrados.Select(a => "Check-in completado para " + a.PasajeroTexto + " en " + a.Vuelo?.Codigo + "."));
+        }
+
         // Texto corto de la columna "Elegibilidad"
         public string ElegibilidadTexto(Reserva? reserva, Vuelo? vuelo, DateTime ahora)
         {

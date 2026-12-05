@@ -14,6 +14,17 @@ namespace MoldeMVC_Core.Models
         public const string LeyendaPredeterminada =
             "Comprobante académico de una operación simulada. No constituye factura tributaria ni documento autorizado.";
 
+        // Datos que se imprimen aunque no exista el emisor registrado
+        public static string NombreDe(DatosEmisor? emisor)
+        {
+            return emisor?.nombreComercial ?? "Aerolínea VIP";
+        }
+
+        public static string LeyendaDe(DatosEmisor? emisor)
+        {
+            return string.IsNullOrWhiteSpace(emisor?.leyendaComprobante) ? LeyendaPredeterminada : emisor.leyendaComprobante;
+        }
+
         [BsonIgnore]
         public string TelefonoTexto => string.IsNullOrWhiteSpace(telefono) ? "—" : telefono;
 

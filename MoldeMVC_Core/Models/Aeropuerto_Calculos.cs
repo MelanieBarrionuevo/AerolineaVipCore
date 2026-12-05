@@ -16,6 +16,14 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string EstadoTexto => activo ? "Activo" : "Inactivo";
 
+        // Color del estado en la lista
+        [BsonIgnore]
+        public string EstadoClase => activo ? "text-bg-success" : "text-bg-secondary";
+
+        // Aeropuerto que aun no se guarda (formulario de creacion)
+        [BsonIgnore]
+        public bool EsNuevo => string.IsNullOrEmpty(_id);
+
         public void Normalizar()
         {
             codigoIATA = (codigoIATA ?? "").Trim().ToUpper();

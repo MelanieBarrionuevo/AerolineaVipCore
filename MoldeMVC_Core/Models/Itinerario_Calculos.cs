@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace MoldeMVC_Core.Models
@@ -18,6 +19,36 @@ namespace MoldeMVC_Core.Models
             referencia = referencia.Trim().ToUpper();
             nombre = nombre.Trim();
             tramos = tramos.OrderBy(t => t.orden).ToList();
+        }
+
+        // Tramos en su orden (formulario de edicion)
+        public void OrdenarTramos()
+        {
+            tramos = tramos.OrderBy(t => t.orden).ToList();
+        }
+
+        // Ids de los vuelos de los tramos, sin repetir (para consultarlos de una vez)
+        [BsonIgnore]
+        public List<string> VuelosIds => tramos.Select(t => t.vueloId).Distinct().ToList();
+
+        // Ids con formato valido de ObjectId (los demas no existen en la base)
+        [BsonIgnore]
+        public List<string> VuelosIdsValidos => VuelosIds.Where(v => ObjectId.TryParse(v, out _)).ToList();
+
+        // Todos los tramos apuntan a un vuelo que existe
+        public bool TodosLosVuelosExisten(List<Vuelo> existentes)
+        {
+            return existentes.Count >= VuelosIds.Count;
+        }
+
+        // Los tramos nuevos (idSql = 0) reciben su idSql desde "siguiente"; luego se normaliza
+        public void NumerarTramos(int siguiente)
+        {
+            foreach (var t in tramos.Where(t => t.idSql == 0))
+            {
+                t.idSql = siguiente++;
+            }
+            Normalizar();
         }
 
         // ---------- Resultado de busqueda ----------

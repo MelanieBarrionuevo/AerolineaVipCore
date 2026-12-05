@@ -36,6 +36,10 @@ namespace MoldeMVC_Core.Controllers
                 ViewBag.Destinos = new SelectList(Array.Empty<string>());
                 TempData["Error"] = "Por ahora no se pueden consultar los vuelos. Intente más tarde.";
             }
+            // Datos de la seccion de destinos y del formulario
+            ViewData["DesdeTexto"] = Aeropuerto.DesdeTexto(ViewBag.OrigenElegido as Aeropuerto);
+            ViewData["OrigenCodigo"] = (ViewBag.OrigenElegido as Aeropuerto)?.codigoIATA;
+            ViewData["SinDestinos"] = !(ViewBag.Destinos is SelectList destinos && destinos.Any());
             ViewData["Pasajeros"] = 1;
             return View();
         }
@@ -77,6 +81,7 @@ namespace MoldeMVC_Core.Controllers
             try
             {
                 var user = await _userManager.GetUserAsync(User);
+                ViewBag.NombreUsuario = user?.UserName ?? User.Identity?.Name ?? "";
                 if (user == null)
                 {
                     ViewBag.Roles = new List<string>();
@@ -84,7 +89,6 @@ namespace MoldeMVC_Core.Controllers
                 }
 
                 ViewBag.Roles = await _userManager.GetRolesAsync(user);
-                ViewBag.NombreUsuario = user.UserName;
             }
             catch (Exception ex)
             {

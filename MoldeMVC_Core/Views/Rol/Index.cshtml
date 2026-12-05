@@ -30,11 +30,10 @@
                 <tbody>
                     @foreach (var item in Model)
                     {
-                        var esBase = RolesSistema.Todos.Contains(item.Name);
                         <tr class="fila-separada">
                             <td class="ps-4 fw-medium text-secondary">
                                 @item.Name
-                                @if (esBase)
+                                @if (RolesSistema.EsBase(item.Name))
                                 {
                                     <span class="badge bg-light text-secondary border ms-1">base</span>
                                 }
@@ -42,7 +41,7 @@
                             <td class="text-center">
                                 <div class="d-inline-flex gap-2">
                                     <a asp-controller="Permiso" asp-action="Index" asp-route-rolId="@item.Id" class="btn btn-outline-info btn-sm rounded-pill px-3">Permisos</a>
-                                    @if (!esBase)
+                                    @if (!RolesSistema.EsBase(item.Name))
                                     {
                                         <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-primary btn-sm rounded-pill px-3">Editar</a>
                                         <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" data-confirmar="¿Seguro de eliminar este rol?">

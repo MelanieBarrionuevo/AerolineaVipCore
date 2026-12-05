@@ -24,17 +24,11 @@
                     <ul class="navbar-nav flex-grow-1">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            var esSuper = User.IsInRole(RolesSistema.Superusuario);
-                            var esAdmin = User.IsInRole(RolesSistema.Administrador);
-                            // Permisos del usuario (una sola consulta); el Superusuario ve todo
-                            var permisos = esSuper ? new HashSet<string>() : await ServicioPermisos.ObtenerPermisosUsuarioAsync(User);
-                            Func<string, bool> ve = modulo => esSuper || permisos.Contains(modulo + "." + AccionesPermiso.Ver);
-                            var administracion = new[] {
-                                (ModulosSistema.Vuelos, "Vuelo"), (ModulosSistema.Itinerarios, "Itinerario"), (ModulosSistema.Rutas, "Ruta"),
-                                (ModulosSistema.Aeropuertos, "Aeropuerto"), (ModulosSistema.Aeronaves, "Aeronave"), (ModulosSistema.Pasajeros, "Pasajero"),
-                                (ModulosSistema.Catalogos, "Catalogo"), (ModulosSistema.DatosEmisor, "DatosEmisor") }.Where(m => ve(m.Item1)).ToList();
-                            var operacion = new[] {
-                                (ModulosSistema.Reservas, "Reserva"), (ModulosSistema.Asignaciones, "Asignacion"), (ModulosSistema.Compras, "Compra") }.Where(m => ve(m.Item1)).ToList();
+                            // El layout no tiene controlador: los permisos se leen una vez y los menus
+                            // los arma PermisosSistema (MenuAdministracion y MenuOperacion)
+                            var permisos = await ServicioPermisos.ObtenerPermisosUsuarioAsync(User);
+                            var administracion = ModulosSistema.MenuAdministracion(User.IsInRole(RolesSistema.Superusuario), permisos);
+                            var operacion = ModulosSistema.MenuOperacion(User.IsInRole(RolesSistema.Superusuario), permisos);
 
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Inicio</a>
@@ -44,12 +38,12 @@
                             </li>
 
                             @* 1. Superusuario: Gestion de Roles, de Permisos y de Usuarios *@
-                            @if (esSuper || esAdmin)
+                            @if (User.IsInRole(RolesSistema.Superusuario) || User.IsInRole(RolesSistema.Administrador))
                             {
                                 <li class="nav-item dropdown">
                                     <a class="nav-link dropdown-toggle text-dark fw-bold" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Seguridad</a>
                                     <ul class="dropdown-menu">
-                                        @if (esSuper)
+                                        @if (User.IsInRole(RolesSistema.Superusuario))
                                         {
                                             <li><a class="dropdown-item" asp-area="" asp-controller="Rol" asp-action="Index">Gestión de Roles</a></li>
                                             <li><a class="dropdown-item" asp-area="" asp-controller="Permiso" asp-action="Listar">Gestión de Permisos</a></li>
@@ -61,33 +55,33 @@
                             }
 
                             @* 3. Modulos que el usuario puede ver segun los permisos de su rol *@
-                            @if (administracion.Any())
+                            @if (administracion.Count > 0)
                             {
                                 <li class="nav-item dropdown">
                                     <a class="nav-link dropdown-toggle text-dark" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Administración</a>
                                     <ul class="dropdown-menu">
                                         @foreach (var m in administracion)
                                         {
-                                            <li><a class="dropdown-item" asp-area="" asp-controller="@m.Item2" asp-action="Index">@ModulosSistema.ObtenerNombreMostrar(m.Item1)</a></li>
+                                            <li><a class="dropdown-item" asp-area="" asp-controller="@m.Controlador" asp-action="Index">@m.Nombre</a></li>
                                         }
                                     </ul>
                                 </li>
                             }
-                            @if (operacion.Any())
+                            @if (operacion.Count > 0)
                             {
                                 <li class="nav-item dropdown">
                                     <a class="nav-link dropdown-toggle text-dark" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Operación</a>
                                     <ul class="dropdown-menu">
                                         @foreach (var m in operacion)
                                         {
-                                            <li><a class="dropdown-item" asp-area="" asp-controller="@m.Item2" asp-action="Index">@ModulosSistema.ObtenerNombreMostrar(m.Item1)</a></li>
+                                            <li><a class="dropdown-item" asp-area="" asp-controller="@m.Controlador" asp-action="Index">@m.Nombre</a></li>
                                         }
                                     </ul>
                                 </li>
                             }
 
                             @* Panel de accesos para los roles administrativos *@
-                            @if (esSuper || esAdmin)
+                            @if (User.IsInRole(RolesSistema.Superusuario) || User.IsInRole(RolesSistema.Administrador))
                             {
                                 <li class="nav-item">
                                     <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Index">Panel</a>

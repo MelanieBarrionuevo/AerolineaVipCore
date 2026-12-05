@@ -2,9 +2,6 @@
 
 @{
     ViewData["Title"] = "Configurar Permisos";
-    // Permisos que ya tiene el rol ("Vuelos.Ver", ...)
-    var permisos = ViewBag.Permisos as HashSet<string> ?? new HashSet<string>();
-    var acciones = new[] { AccionesPermiso.Ver, AccionesPermiso.Crear, AccionesPermiso.Actualizar, AccionesPermiso.Eliminar };
 }
 
 <div class="container mt-4">
@@ -33,18 +30,16 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var modulo in ModulosSistema.ObtenerTodos())
+                        @foreach (var fila in (List<(string Nombre, List<(string Accion, string Permiso, bool Marcado)> Celdas)>)ViewData["Matriz"]!)
                         {
-                            var nombre = ModulosSistema.ObtenerNombreMostrar(modulo);
                             <tr>
-                                <td class="text-start ps-3 fw-semibold">@nombre</td>
-                                @foreach (var accion in acciones)
+                                <td class="text-start ps-3 fw-semibold">@fila.Nombre</td>
+                                @foreach (var celda in fila.Celdas)
                                 {
-                                    var permiso = ModulosSistema.Permiso(modulo, accion);
                                     <td>
                                         <div class="form-check form-switch d-inline-block">
-                                            <input class="form-check-input" type="checkbox" name="permisos" value="@permiso"
-                                                   checked="@permisos.Contains(permiso)" aria-label="@accion @nombre" />
+                                            <input class="form-check-input" type="checkbox" name="permisos" value="@celda.Permiso"
+                                                   checked="@celda.Marcado" aria-label="@celda.Accion @fila.Nombre" />
                                         </div>
                                     </td>
                                 }

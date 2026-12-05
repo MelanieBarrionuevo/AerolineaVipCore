@@ -63,6 +63,23 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public int? AsientosDisponibles => aeronave == null ? null : Math.Max(0, aeronave.capacidadAsientos - AsientosOcupados);
 
+        // Fecha para los enlaces y formularios ("2026-12-15")
+        [BsonIgnore]
+        public string FechaIso => fechaOperacion.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        [BsonIgnore]
+        public int CapacidadMaxima => Capacidad ?? 0;
+
+        // Aviso de la disponibilidad para los pasajeros buscados (null si no hace falta)
+        public string? AvisoDisponibilidad(int pasajeros)
+        {
+            var disponibles = AsientosDisponibles ?? 0;
+            if (disponibles == 0) return "No quedan asientos disponibles en este vuelo.";
+            if (disponibles < pasajeros) return Itinerario.QuedanTexto(disponibles, "Solo") + " para " + pasajeros + " pasajeros.";
+            if (disponibles <= 2) return Itinerario.QuedanTexto(disponibles) + ".";
+            return null;
+        }
+
         [BsonIgnore]
         public string DisponibilidadTexto => AsientosDisponibles == null ? "Sin aeronave" : AsientosDisponibles + " de " + Capacidad;
 

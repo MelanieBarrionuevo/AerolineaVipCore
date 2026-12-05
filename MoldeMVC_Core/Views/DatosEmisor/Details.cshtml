@@ -1,10 +1,4 @@
 ﻿@model DatosEmisor
-@inject MoldeMVC_Core.Utilitarios.Services.ServicioPermisos ServicioPermisos
-@{
-    // Permisos del usuario en este modulo (se consultan una sola vez por pagina)
-    var puedeActualizar = await ServicioPermisos.TienePermisoAsync(User, ModulosSistema.DatosEmisor, AccionesPermiso.Actualizar);
-}
-
 @{
     ViewData["Title"] = "Datos del emisor";
 }
@@ -14,7 +8,7 @@
 <partial name="_Datos" model="Model" />
 
 <div>
-    @if (puedeActualizar)
+    @if (ViewData["PuedeActualizar"] is true)
     {
         <a asp-action="Edit" asp-route-id="@Model._id" class="btn btn-primary">Editar</a>
     }

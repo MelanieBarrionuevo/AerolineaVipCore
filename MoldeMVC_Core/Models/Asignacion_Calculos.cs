@@ -137,6 +137,12 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public bool EsNuevo => string.IsNullOrEmpty(_id);
 
+        // Ids de los vuelos de unas asignaciones, sin repetir (para consultarlos de una vez)
+        public static List<string> VuelosIdsDe(List<Asignacion> asignaciones)
+        {
+            return asignaciones.Select(a => a.vueloId).Distinct().ToList();
+        }
+
         // Un texto vacio no se puede convertir a ObjectId: se usa uno que no existe
         public static string ObjectIdSeguro(string? id)
         {

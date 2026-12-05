@@ -17,13 +17,13 @@
         <tr><th>N.º</th><th>Código</th><th>Fila</th><th>Lado</th><th>Ubicación</th></tr>
     </thead>
     <tbody>
-    @foreach (var a in Model.asientos.OrderBy(a => a.numeroAsiento))
+    @foreach (var a in Model.AsientosOrdenados)
     {
         <tr>
             <td>@a.numeroAsiento</td>
             <td>@a.codigo</td>
             <td>@a.fila</td>
-            <td>@(a.lado == "D" ? "Derecho" : "Izquierdo")</td>
+            <td>@a.LadoTexto</td>
             <td>@a.ubicacion</td>
         </tr>
     }

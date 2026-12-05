@@ -1,12 +1,6 @@
 ﻿@model Reserva?
 @{
     ViewData["Title"] = "Check-in";
-    var soloEstado = (ViewData["Modo"] as string) == "estado";
-    var ahora = ViewData["Ahora"] as DateTime? ?? DateTime.Now;
-    var codigo = ViewData["CodigoReserva"] as string;
-    var documento = ViewData["Documento"] as string;
-    var elegibles = Model?.Asignaciones.Where(a => a.MotivoNoCheckIn(Model, a.Vuelo, ahora) == null).ToList() ?? new List<Asignacion>();
-    var primero = true;
 }
 
 @* Localizar la reserva y registrar el check-in (abre 24 h y cierra 1 h antes) *@
@@ -18,14 +12,14 @@
         <form asp-action="Index" method="get" class="row g-3 align-items-start" novalidate>
             <div class="col-md-5">
                 <label for="codigoReserva" class="form-label">Código de reserva</label>
-                <input id="codigoReserva" name="codigoReserva" class="form-control text-uppercase" value="@codigo" placeholder="RV00000000" maxlength="10" autocomplete="off"
+                <input id="codigoReserva" name="codigoReserva" class="form-control text-uppercase" value="@ViewData["CodigoReserva"]" placeholder="RV00000000" maxlength="10" autocomplete="off"
                        data-val="true" data-val-required="Ingrese el código de reserva."
                        data-val-regex="Use el formato RV seguido de 8 dígitos." data-val-regex-pattern="^[Rr][Vv][0-9]{8}$" />
                 @Html.ValidationMessage("codigoReserva", new { @class = "text-danger d-block" })
             </div>
             <div class="col-md-5">
                 <label for="documento" class="form-label">Número de documento del pasajero</label>
-                <input id="documento" name="documento" class="form-control" value="@documento" maxlength="20" autocomplete="off"
+                <input id="documento" name="documento" class="form-control" value="@ViewData["Documento"]" maxlength="20" autocomplete="off"
                        data-val="true" data-val-required="Ingrese el documento del pasajero."
                        data-val-length="El documento tiene de 5 a 20 caracteres." data-val-length-min="5" data-val-length-max="20" />
                 @Html.ValidationMessage("documento", new { @class = "text-danger d-block" })
@@ -53,12 +47,12 @@
             <h2 id="tituloPasajeros" class="h5">2. Pasajeros · reserva @Model.codigoReserva</h2>
             <form asp-action="Index" method="post" novalidate>
                 <input type="hidden" name="codigoReserva" value="@Model.codigoReserva" />
-                <input type="hidden" name="documento" value="@documento" />
+                <input type="hidden" name="documento" value="@ViewData["Documento"]" />
                 <div class="table-responsive">
                     <table class="table align-middle">
                         <thead>
                             <tr>
-                                @if (!soloEstado)
+                                @if (ViewData["SoloEstado"] is false)
                                 {
                                     <th scope="col"><span class="visually-hidden">Seleccionar</span></th>
                                 }
@@ -72,20 +66,19 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var a in Model.Asignaciones.Where(a => a.estado == "CONFIRMADA" || a.estado == "PENDIENTE"))
+                            @foreach (var a in Model.AsignacionesVigentes)
                             {
-                                var elegible = elegibles.Contains(a);
                                 <tr>
-                                    @if (!soloEstado)
+                                    @if (ViewData["SoloEstado"] is false)
                                     {
                                         <td>
-                                            @if (elegible)
+                                            @if (Model.EsElegible(a, (DateTime)ViewData["Ahora"]!))
                                             {
                                                 @* Al menos un pasajero: regla "debemarcar" sobre el grupo de casillas *@
                                                 <input type="checkbox" class="form-check-input" name="asignaciones" value="@a._id" id="asig-@a._id"
                                                        aria-label="Registrar el check-in de @a.PasajeroTexto en @a.Vuelo?.Codigo"
-                                                       data-val="@(primero ? "true" : null)" data-val-debemarcar="@(primero ? "Seleccione al menos un pasajero." : null)" />
-                                                primero = false;
+                                                       data-val="@(a._id == Model.PrimerElegibleId((DateTime)ViewData["Ahora"]!) ? "true" : null)"
+                                                       data-val-debemarcar="@(a._id == Model.PrimerElegibleId((DateTime)ViewData["Ahora"]!) ? "Seleccione al menos un pasajero." : null)" />
                                             }
                                             else
                                             {
@@ -96,13 +89,10 @@
                                     <td>@a.PasajeroTexto</td>
                                     <td>@a.Vuelo?.Codigo</td>
                                     <td>@a.Vuelo?.ruta.origen.localidad → @a.Vuelo?.ruta.destino.localidad</td>
-                                    <td>@a.Vuelo?.Salida.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@a.Vuelo?.SalidaTexto</td>
                                     <td>@a.AsientoTexto</td>
                                     <td>
-                                        @{
-                                            var texto = a.ElegibilidadTexto(Model, a.Vuelo, ahora);
-                                        }
-                                        <span class="badge @(texto == "Elegible" || texto == "Check-in completado" ? "text-bg-success" : "text-bg-secondary")">@texto</span>
+                                        <span class="badge @Asignacion.ClaseElegibilidad(a.ElegibilidadTexto(Model, a.Vuelo, (DateTime)ViewData["Ahora"]!))">@a.ElegibilidadTexto(Model, a.Vuelo, (DateTime)ViewData["Ahora"]!)</span>
                                     </td>
                                     <td>@(a.checkIn == null ? "—" : a.CheckInTexto)</td>
                                 </tr>
@@ -112,7 +102,7 @@
                 </div>
                 <span class="text-danger d-block mb-2" data-valmsg-for="asignaciones" data-valmsg-replace="true"></span>
 
-                @if (!soloEstado && elegibles.Count == 0)
+                @if (ViewData["SoloEstado"] is false && !Model.HayElegibles((DateTime)ViewData["Ahora"]!))
                 {
                     <div class="alert alert-info" role="status">
                         No hay pasajeros elegibles en este momento. El check-in se habilita @Asignacion.HorasAperturaCheckIn horas antes
@@ -120,14 +110,14 @@
                     </div>
                 }
                 <div class="d-flex flex-wrap gap-2">
-                    @if (!soloEstado && elegibles.Count > 0)
+                    @if (ViewData["SoloEstado"] is false && Model.HayElegibles((DateTime)ViewData["Ahora"]!))
                     {
                         <button type="submit" class="btn btn-primary" data-texto-cargando="Registrando check-in…">Confirmar</button>
                     }
-                    <a class="btn btn-outline-primary" asp-action="Index" asp-route-codigoReserva="@Model.codigoReserva" asp-route-documento="@documento" asp-route-modo="estado">Consultar estado</a>
-                    @if (soloEstado)
+                    <a class="btn btn-outline-primary" asp-action="Index" asp-route-codigoReserva="@Model.codigoReserva" asp-route-documento="@ViewData["Documento"]" asp-route-modo="estado">Consultar estado</a>
+                    @if (ViewData["SoloEstado"] is true)
                     {
-                        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-codigoReserva="@Model.codigoReserva" asp-route-documento="@documento">Volver al check-in</a>
+                        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-codigoReserva="@Model.codigoReserva" asp-route-documento="@ViewData["Documento"]">Volver al check-in</a>
                     }
                     <a class="btn btn-outline-secondary" asp-controller="Comprobante" asp-action="Index">Ver comprobantes</a>
                 </div>

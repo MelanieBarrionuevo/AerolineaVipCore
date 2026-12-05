@@ -5,6 +5,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using MoldeMVC_Core.Data;
 using MoldeMVC_Core.Utilitarios.Filters;
+using MoldeMVC_Core.Utilitarios.Services;
 using MoldeMVC_Core.Models;
 
 namespace MoldeMVC_Core.Controllers
@@ -14,10 +15,14 @@ namespace MoldeMVC_Core.Controllers
     {
         // Contexto de MongoDB (Scoped): un IMongoCollection por coleccion; usa el MongoClient Singleton
         private readonly AerolineaMongoContext _context;
+        private readonly ServicioPermisos _permisos;
+        private readonly ILogger<PasajeroController> _logger;
 
-        public PasajeroController(AerolineaMongoContext context)
+        public PasajeroController(AerolineaMongoContext context, ServicioPermisos permisos, ILogger<PasajeroController> logger)
         {
             _context = context;
+            _permisos = permisos;
+            _logger = logger;
         }
 
         // ======================= LISTAR Y DETALLE =======================
@@ -26,47 +31,67 @@ namespace MoldeMVC_Core.Controllers
         [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Ver)]
         public async Task<IActionResult> Index(string? buscar)
         {
-            var filtro = Builders<Pasajero>.Filter.Empty;
-            if (!string.IsNullOrWhiteSpace(buscar))
+            try
             {
-                var patron = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(buscar.Trim()), "i");
-                filtro = Builders<Pasajero>.Filter.Or(
-                    Builders<Pasajero>.Filter.Regex(p => p.nombres, patron),
-                    Builders<Pasajero>.Filter.Regex(p => p.apellidos, patron),
-                    Builders<Pasajero>.Filter.Regex(p => p.numeroDocumento, patron));
-            }
+                var filtro = Builders<Pasajero>.Filter.Empty;
+                if (!string.IsNullOrWhiteSpace(buscar))
+                {
+                    var patron = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(buscar.Trim()), "i");
+                    filtro = Builders<Pasajero>.Filter.Or(
+                        Builders<Pasajero>.Filter.Regex(p => p.nombres, patron),
+                        Builders<Pasajero>.Filter.Regex(p => p.apellidos, patron),
+                        Builders<Pasajero>.Filter.Regex(p => p.numeroDocumento, patron));
+                }
 
-            var pasajeros = await _context.Pasajeros
-                .Find(filtro)
-                .SortBy(p => p.apellidos)
-                .ToListAsync();
-            ViewData["Buscar"] = buscar;
-            return View(pasajeros);
+                var pasajeros = await _context.Pasajeros
+                    .Find(filtro)
+                    .SortBy(p => p.apellidos)
+                    .ToListAsync();
+                ViewData["Buscar"] = buscar;
+                ViewData["PuedeCrear"] = await _permisos.TienePermisoAsync(User, ModulosSistema.Pasajeros, AccionesPermiso.Crear);
+                ViewData["PuedeActualizar"] = await _permisos.TienePermisoAsync(User, ModulosSistema.Pasajeros, AccionesPermiso.Actualizar);
+                ViewData["PuedeEliminar"] = await _permisos.TienePermisoAsync(User, ModulosSistema.Pasajeros, AccionesPermiso.Eliminar);
+                return View(pasajeros);
+            }
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al listar los pasajeros.");
+                TempData["Error"] = "No se pudieron consultar los pasajeros. Intente de nuevo.";
+                return RedirectToAction("Index", "Home");
+            }
         }
 
         // GET: Pasajero/Details/5
         [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Ver)]
         public async Task<IActionResult> Details(string id)
         {
-            var pasajero = await _context.Pasajeros
-                .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
-                .FirstOrDefaultAsync();
-            if (pasajero == null)
+            try
             {
-                return NotFound();
+                var pasajero = await _context.Pasajeros
+                    .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
+                    .FirstOrDefaultAsync();
+                if (pasajero == null)
+                {
+                    return NotFound();
+                }
+
+                var asignaciones = await _context.Asignaciones
+                    .Find(a => a.pasajeroId == id)
+                    .ToListAsync();
+                var vuelos = await _context.Vuelos
+                    .Find(Builders<Vuelo>.Filter.In(v => v._id, Asignacion.VuelosIdsDe(asignaciones)))
+                    .ToListAsync();
+                pasajero.CalcularViajes(asignaciones, vuelos);
+
+                ViewData["PuedeActualizar"] = await _permisos.TienePermisoAsync(User, ModulosSistema.Pasajeros, AccionesPermiso.Actualizar);
+                return View(pasajero);
             }
-
-            var asignaciones = await _context.Asignaciones
-                .Find(a => a.pasajeroId == id)
-                .ToListAsync();
-            var idsVuelos = asignaciones.Select(a => a.vueloId).Distinct().ToList();
-            var vuelos = await _context.Vuelos
-                .Find(Builders<Vuelo>.Filter.In(v => v._id, idsVuelos))
-                .ToListAsync();
-
-            pasajero.CalcularViajes(asignaciones, vuelos);
-
-            return View(pasajero);
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al consultar el pasajero.");
+                TempData["Error"] = "No se pudo consultar el pasajero. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // ======================= CREAR =======================
@@ -75,9 +100,18 @@ namespace MoldeMVC_Core.Controllers
         [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Crear)]
         public async Task<IActionResult> Create()
         {
-            var pasajero = new Pasajero();
-            await CargarListasAsync(pasajero);
-            return View(pasajero);
+            try
+            {
+                var pasajero = new Pasajero();
+                ViewData["TiposDocumento"] = new SelectList(await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad"), "codigo", "descripcion", pasajero.tipoDocumento?.codigo);
+                return View(pasajero);
+            }
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al preparar el formulario de pasajero.");
+                TempData["Error"] = "No se pudo abrir el formulario. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // POST: Pasajero/Create
@@ -86,30 +120,49 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("tipoDocumento,numeroDocumento,nombres,apellidos,fechaNacimiento,correo,telefono")] Pasajero pasajero)
         {
-            if (ModelState.IsValid)
-            {
-                await CompletarTipoDocumentoAsync(pasajero);
-            }
-            if (!ModelState.IsValid)
-            {
-                await CargarListasAsync(pasajero);
-                return View(pasajero);
-            }
-
             try
             {
-                pasajero._id = ObjectId.GenerateNewId().ToString();
-                pasajero.idSql = await _context.SiguienteIdSqlAsync(_context.Pasajeros);
-                pasajero.fechaRegistro = AerolineaMongoContext.Ahora();
-                pasajero.Normalizar();
-                await _context.Pasajeros.InsertOneAsync(pasajero);
-                return RedirectToAction(nameof(Index));
-            }
-            catch (MongoWriteException ex)
-            {
-                ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
-                await CargarListasAsync(pasajero);
+                if (ModelState.IsValid)
+                {
+                    // Copia la descripcion del tipo de documento desde el catalogo (dato embebido)
+                    var tipo = await _context.Catalogos
+                        .Find(c => c.tipo == "TipoDocumentoIdentidad" && c.codigo == pasajero.tipoDocumento.codigo)
+                        .FirstOrDefaultAsync();
+                    if (tipo == null)
+                    {
+                        ModelState.AddModelError("tipoDocumento.codigo", "Seleccione un tipo de documento válido.");
+                    }
+                    else
+                    {
+                        pasajero.tipoDocumento.descripcion = tipo.descripcion;
+                    }
+                }
+
+                if (ModelState.IsValid)
+                {
+                    try
+                    {
+                        pasajero._id = ObjectId.GenerateNewId().ToString();
+                        pasajero.idSql = await _context.SiguienteIdSqlAsync(_context.Pasajeros);
+                        pasajero.fechaRegistro = AerolineaMongoContext.Ahora();
+                        pasajero.Normalizar();
+                        await _context.Pasajeros.InsertOneAsync(pasajero);
+                        return RedirectToAction(nameof(Index));
+                    }
+                    catch (MongoWriteException ex)
+                    {
+                        ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
+                    }
+                }
+
+                ViewData["TiposDocumento"] = new SelectList(await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad"), "codigo", "descripcion", pasajero.tipoDocumento?.codigo);
                 return View(pasajero);
+            }
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al registrar el pasajero.");
+                TempData["Error"] = "No se pudo registrar el pasajero. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
             }
         }
 
@@ -119,15 +172,24 @@ namespace MoldeMVC_Core.Controllers
         [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Actualizar)]
         public async Task<IActionResult> Edit(string id)
         {
-            var pasajero = await _context.Pasajeros
-                .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
-                .FirstOrDefaultAsync();
-            if (pasajero == null)
+            try
             {
-                return NotFound();
+                var pasajero = await _context.Pasajeros
+                    .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
+                    .FirstOrDefaultAsync();
+                if (pasajero == null)
+                {
+                    return NotFound();
+                }
+                ViewData["TiposDocumento"] = new SelectList(await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad"), "codigo", "descripcion", pasajero.tipoDocumento?.codigo);
+                return View(pasajero);
             }
-            await CargarListasAsync(pasajero);
-            return View(pasajero);
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al abrir el pasajero para editar.");
+                TempData["Error"] = "No se pudo abrir el pasajero. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // POST: Pasajero/Edit/5
@@ -136,37 +198,56 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, [Bind("_id,tipoDocumento,numeroDocumento,nombres,apellidos,fechaNacimiento,correo,telefono")] Pasajero pasajero)
         {
-            var original = await _context.Pasajeros
-                .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
-                .FirstOrDefaultAsync();
-            if (id != pasajero._id || original == null)
-            {
-                return NotFound();
-            }
-
-            if (ModelState.IsValid)
-            {
-                await CompletarTipoDocumentoAsync(pasajero);
-            }
-            if (!ModelState.IsValid)
-            {
-                await CargarListasAsync(pasajero);
-                return View(pasajero);
-            }
-
             try
             {
-                pasajero.idSql = original.idSql;
-                pasajero.fechaRegistro = original.fechaRegistro;
-                pasajero.Normalizar();
-                await _context.Pasajeros.ReplaceOneAsync(AerolineaMongoContext.FiltroId<Pasajero>(id), pasajero);
-                return RedirectToAction(nameof(Index));
-            }
-            catch (MongoWriteException ex)
-            {
-                ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
-                await CargarListasAsync(pasajero);
+                var original = await _context.Pasajeros
+                    .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
+                    .FirstOrDefaultAsync();
+                if (id != pasajero._id || original == null)
+                {
+                    return NotFound();
+                }
+
+                if (ModelState.IsValid)
+                {
+                    // Copia la descripcion del tipo de documento desde el catalogo (dato embebido)
+                    var tipo = await _context.Catalogos
+                        .Find(c => c.tipo == "TipoDocumentoIdentidad" && c.codigo == pasajero.tipoDocumento.codigo)
+                        .FirstOrDefaultAsync();
+                    if (tipo == null)
+                    {
+                        ModelState.AddModelError("tipoDocumento.codigo", "Seleccione un tipo de documento válido.");
+                    }
+                    else
+                    {
+                        pasajero.tipoDocumento.descripcion = tipo.descripcion;
+                    }
+                }
+
+                if (ModelState.IsValid)
+                {
+                    try
+                    {
+                        pasajero.idSql = original.idSql;
+                        pasajero.fechaRegistro = original.fechaRegistro;
+                        pasajero.Normalizar();
+                        await _context.Pasajeros.ReplaceOneAsync(AerolineaMongoContext.FiltroId<Pasajero>(id), pasajero);
+                        return RedirectToAction(nameof(Index));
+                    }
+                    catch (MongoWriteException ex)
+                    {
+                        ModelState.AddModelError("", AerolineaMongoContext.MensajeError(ex));
+                    }
+                }
+
+                ViewData["TiposDocumento"] = new SelectList(await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad"), "codigo", "descripcion", pasajero.tipoDocumento?.codigo);
                 return View(pasajero);
+            }
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al actualizar el pasajero.");
+                TempData["Error"] = "No se pudo actualizar el pasajero. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
             }
         }
 
@@ -176,14 +257,23 @@ namespace MoldeMVC_Core.Controllers
         [AutorizarPermiso(ModulosSistema.Pasajeros, AccionesPermiso.Eliminar)]
         public async Task<IActionResult> Delete(string id)
         {
-            var pasajero = await _context.Pasajeros
-                .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
-                .FirstOrDefaultAsync();
-            if (pasajero == null)
+            try
             {
-                return NotFound();
+                var pasajero = await _context.Pasajeros
+                    .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
+                    .FirstOrDefaultAsync();
+                if (pasajero == null)
+                {
+                    return NotFound();
+                }
+                return View(pasajero);
             }
-            return View(pasajero);
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al abrir el pasajero para eliminar.");
+                TempData["Error"] = "No se pudo abrir el pasajero. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // POST: Pasajero/Delete/5
@@ -192,53 +282,32 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(string id)
         {
-            var pasajero = await _context.Pasajeros
-                .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
-                .FirstOrDefaultAsync();
-            if (pasajero == null)
-            {
-                return NotFound();
-            }
-
-            if (await _context.Asignaciones.Find(a => a.pasajeroId == id).AnyAsync())
-            {
-                ModelState.AddModelError("", "No se puede eliminar: el pasajero tiene vuelos asignados.");
-                return View("Delete", pasajero);
-            }
-
             try
             {
+                var pasajero = await _context.Pasajeros
+                    .Find(AerolineaMongoContext.FiltroId<Pasajero>(id))
+                    .FirstOrDefaultAsync();
+                if (pasajero == null)
+                {
+                    return NotFound();
+                }
+
+                if (await _context.Asignaciones.Find(a => a.pasajeroId == id).AnyAsync())
+                {
+                    ModelState.AddModelError("", "No se puede eliminar: el pasajero tiene vuelos asignados.");
+                    return View("Delete", pasajero);
+                }
+
                 await _context.Pasajeros.DeleteOneAsync(AerolineaMongoContext.FiltroId<Pasajero>(id));
                 return RedirectToAction(nameof(Index));
             }
-            catch (MongoException)
+            catch (MongoException ex)
             {
                 // Mensaje sin detalles tecnicos
-                ModelState.AddModelError("", "No se pudo eliminar el registro. Intente de nuevo.");
-                return View("Delete", pasajero);
+                _logger.LogError(ex, "Error al eliminar el pasajero.");
+                TempData["Error"] = "No se pudo eliminar el registro. Intente de nuevo.";
+                return RedirectToAction(nameof(Delete), new { id });
             }
-        }
-
-        // ======================= METODOS DE APOYO =======================
-
-        // Copia la descripcion del tipo de documento desde el catalogo (dato embebido)
-        private async Task CompletarTipoDocumentoAsync(Pasajero pasajero)
-        {
-            var codigo = pasajero.tipoDocumento.codigo;
-            var tipo = await _context.Catalogos
-                .Find(c => c.tipo == "TipoDocumentoIdentidad" && c.codigo == codigo)
-                .FirstOrDefaultAsync();
-            if (tipo == null)
-            {
-                ModelState.AddModelError("tipoDocumento.codigo", "Seleccione un tipo de documento válido.");
-                return;
-            }
-            pasajero.tipoDocumento.descripcion = tipo.descripcion;
-        }
-
-        private async Task CargarListasAsync(Pasajero pasajero)
-        {
-            ViewData["TiposDocumento"] = new SelectList(await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad"), "codigo", "descripcion", pasajero.tipoDocumento?.codigo);
         }
     }
 }

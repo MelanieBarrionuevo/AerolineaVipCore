@@ -1,17 +1,5 @@
 ﻿@{
     ViewData["Title"] = "Consultas y reportes";
-    var consulta = ViewData["Consulta"] as string;
-    var estado = ViewData["Estado"] as string;
-    var corte = ViewData["Corte"] as DateTime?;
-    var vuelos = ViewData["Vuelos"] as List<Vuelo>;
-    var resumen = ViewData["Resumen"] as List<(string Estado, int Reservas, int Asientos, decimal Importe)>;
-    var compras = ViewData["Compras"] as List<Compra>;
-    var estadosPorConsulta = new Dictionary<string, List<string>>
-    {
-        ["ocupacion"] = ViewData["EstadosVuelo"] as List<string> ?? new(),
-        ["reservas"] = ViewData["EstadosReserva"] as List<string> ?? new(),
-        ["compras"] = ViewData["EstadosCompra"] as List<string> ?? new()
-    };
 }
 
 @* Consultas tabulares con fecha de corte (sin graficos ni dashboard) *@
@@ -23,9 +11,9 @@
             <label for="consulta" class="form-label">Consulta</label>
             <select id="consulta" name="consulta" class="form-select" data-val="true" data-val-required="Seleccione una consulta.">
                 <option value="">Seleccione…</option>
-                <option value="ocupacion" selected="@(consulta == "ocupacion")">Ocupación por vuelo</option>
-                <option value="reservas" selected="@(consulta == "reservas")">Reservas por estado</option>
-                <option value="compras" selected="@(consulta == "compras")">Compras y pagos simulados</option>
+                <option value="ocupacion" selected="@((string?)ViewData["Consulta"] == "ocupacion")">Ocupación por vuelo</option>
+                <option value="reservas" selected="@((string?)ViewData["Consulta"] == "reservas")">Reservas por estado</option>
+                <option value="compras" selected="@((string?)ViewData["Consulta"] == "compras")">Compras y pagos simulados</option>
             </select>
             @Html.ValidationMessage("consulta", new { @class = "text-danger d-block" })
         </div>
@@ -40,7 +28,7 @@
             <input type="date" id="hasta" name="hasta" class="form-control" value="@ViewData["Hasta"]"
                    data-val="true" data-val-required="Ingrese la fecha hasta."
                    data-val-noantesde="«Hasta» no puede ser anterior a «Desde»." data-val-noantesde-otro="#desde"
-                   data-val-maximodias="El rango no puede superar @MoldeMVC_Core.Controllers.AdminController.MaximoDiasReporte días." data-val-maximodias-otro="#desde" data-val-maximodias-dias="@MoldeMVC_Core.Controllers.AdminController.MaximoDiasReporte" />
+                   data-val-maximodias="El rango no puede superar @Catalogo.MaximoDiasReporte días." data-val-maximodias-otro="#desde" data-val-maximodias-dias="@Catalogo.MaximoDiasReporte" />
             @Html.ValidationMessage("hasta", new { @class = "text-danger d-block" })
         </div>
         <div class="col-md-4">
@@ -61,21 +49,21 @@
             <label for="estado" class="form-label">Estado (opcional)</label>
             <select id="estado" name="estado" class="form-select" data-estados-por-consulta>
                 <option value="">Todos</option>
-                @foreach (var grupo in estadosPorConsulta)
+                @foreach (var grupo in (Dictionary<string, List<string>>)ViewData["EstadosPorConsulta"]!)
                 {
                     foreach (var e in grupo.Value)
                     {
-                        <option value="@e" data-consulta="@grupo.Key" selected="@(e == estado && grupo.Key == consulta)">@e</option>
+                        <option value="@e" data-consulta="@grupo.Key" selected="@(e == (string?)ViewData["Estado"] && grupo.Key == (string?)ViewData["Consulta"])">@e</option>
                     }
                 }
             </select>
             @Html.ValidationMessage("estado", new { @class = "text-danger d-block" })
         </div>
     </div>
-    <div id="ayudaFiltros" class="form-text">Ruta y aeronave se aplican a la ocupación por vuelo. El rango es de hasta @MoldeMVC_Core.Controllers.AdminController.MaximoDiasReporte días.</div>
+    <div id="ayudaFiltros" class="form-text">Ruta y aeronave se aplican a la ocupación por vuelo. El rango es de hasta @Catalogo.MaximoDiasReporte días.</div>
     <div class="d-flex flex-wrap gap-2 mt-3">
         <button type="submit" class="btn btn-primary" data-texto-cargando="Consultando…">Consultar</button>
-        @if (corte != null)
+        @if (ViewData["Corte"] != null)
         {
             @* Repite la consulta con la hora de corte actual *@
             <button type="submit" class="btn btn-outline-primary">Actualizar resultados</button>
@@ -84,22 +72,22 @@
     </div>
 </form>
 
-@if (corte != null)
+@if (ViewData["Corte"] != null)
 {
     <p class="small text-muted" role="status">
-        Datos con corte al @corte.Value.ToString("dd/MM/yyyy HH:mm")
-        @if (consulta == "ocupacion")
+        Datos con corte al @ViewData["Corte"]
+        @if ((string?)ViewData["Consulta"] == "ocupacion")
         {
             <span>· Disponibles = Capacidad − Ocupados (asientos reservados u ocupados)</span>
         }
-        else if (consulta == "compras")
+        else if ((string?)ViewData["Consulta"] == "compras")
         {
             <span>· Pagos simulados con fines académicos</span>
         }
     </p>
 }
 
-@if (vuelos != null)
+@if (ViewData["Vuelos"] is List<Vuelo> vuelos)
 {
     if (vuelos.Count == 0)
     {
@@ -132,7 +120,7 @@
     }
 }
 
-@if (resumen != null)
+@if (ViewData["Resumen"] is List<(string Estado, int Reservas, int Asientos, decimal Importe)> resumen)
 {
     if (resumen.Count == 0)
     {
@@ -155,7 +143,7 @@
                     }
                 </tbody>
                 <tfoot>
-                    <tr><th>Total</th><th class="text-end">@resumen.Sum(f => f.Reservas)</th><th class="text-end">@resumen.Sum(f => f.Asientos)</th><th class="text-end">@Catalogo.Dinero(resumen.Sum(f => f.Importe))</th></tr>
+                    <tr><th>Total</th><th class="text-end">@ViewData["TotalReservas"]</th><th class="text-end">@ViewData["TotalAsientos"]</th><th class="text-end">@ViewData["TotalImporte"]</th></tr>
                 </tfoot>
             </table>
         </div>
@@ -163,7 +151,7 @@
     }
 }
 
-@if (compras != null)
+@if (ViewData["Compras"] is List<Compra> compras)
 {
     if (compras.Count == 0)
     {
@@ -184,14 +172,14 @@
                             <td>@c.FechaTexto</td>
                             <td class="text-end">@c.ImporteTexto</td>
                             <td><span class="badge @Catalogo.ClaseEstado(c.estado)">@c.estado</span></td>
-                            <td class="text-end">@c.pagos.Count(p => p.estado == "APROBADO")</td>
-                            <td class="text-end">@c.pagos.Count(p => p.estado == "RECHAZADO")</td>
-                            <td>@(c.UltimoPago == null ? "—" : c.UltimoPago.marcaTarjeta + " **** " + c.UltimoPago.ultimosCuatroDigitos)</td>
+                            <td class="text-end">@c.PagosAprobados</td>
+                            <td class="text-end">@c.PagosRechazados</td>
+                            <td>@c.UltimoPagoTexto</td>
                         </tr>
                     }
                 </tbody>
                 <tfoot>
-                    <tr><th colspan="2">Total pagado</th><th class="text-end">@Catalogo.Dinero(compras.Where(c => c.estado == "PAGADA").Sum(c => c.importe))</th><th colspan="4"></th></tr>
+                    <tr><th colspan="2">Total pagado</th><th class="text-end">@ViewData["TotalPagado"]</th><th colspan="4"></th></tr>
                 </tfoot>
             </table>
         </div>

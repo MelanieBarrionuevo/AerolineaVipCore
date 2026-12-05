@@ -1,8 +1,5 @@
 ﻿@{
     ViewData["Title"] = "Inicio";
-    var destinos = ViewBag.DestinosConDias as List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)>
-                   ?? new List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)>();
-    var origen = ViewBag.OrigenElegido as Aeropuerto;
 }
 
 @* Pagina de inicio con diseno propio *@
@@ -21,8 +18,8 @@
 </section>
 
 <section class="mt-5" aria-labelledby="tituloDestinos">
-    <h2 id="tituloDestinos" class="h4">Destinos@(origen == null ? "" : " desde " + origen.localidad)</h2>
-    @if (destinos.Count == 0)
+    <h2 id="tituloDestinos" class="h4">Destinos@(ViewData["DesdeTexto"])</h2>
+    @if (ViewBag.DestinosConDias is not List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)> destinos || destinos.Count == 0)
     {
         <p class="text-muted">Por ahora no hay destinos disponibles.</p>
     }
@@ -33,7 +30,7 @@
             {
                 <div class="col-12 col-md-4">
                     <a class="card h-100 tarjeta-destino text-decoration-none"
-                       asp-controller="Busqueda" asp-action="Index" asp-route-origen="@origen?.codigoIATA" asp-route-destino="@d.Destino.codigoIATA">
+                       asp-controller="Busqueda" asp-action="Index" asp-route-origen="@ViewData["OrigenCodigo"]" asp-route-destino="@d.Destino.codigoIATA">
                         <div class="card-body">
                             <h3 class="h5 mb-1">@d.Destino.localidad <span class="text-muted small">(@d.Destino.codigoIATA)</span></h3>
                             @if (d.Escala != null)

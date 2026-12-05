@@ -1,15 +1,6 @@
 ﻿@model List<Vuelo>
 @{
     ViewData["Title"] = "Selección de asientos";
-    var pasajeros = ViewData["Pasajeros"] as int? ?? 1;
-    var seleccion = ViewData["Seleccion"] as Reserva;
-    // Seleccion previa (al volver del paso 2 o si el servidor rechazo un asiento): [{p, t, n}]
-    var previa = seleccion == null ? "[]" : System.Text.Json.JsonSerializer.Serialize(
-        seleccion.Asignaciones.Select(a => new { p = int.Parse(a.pasajeroId), t = Model.FindIndex(v => v._id == a.vueloId) + 1, n = a.numeroAsiento })
-            .Where(x => x.t > 0)
-            // Solo se conservan los asientos que siguen libres
-            .Where(x => Model[x.t - 1].Asientos.Any(s => s.Numero == x.n && !s.Ocupado)));
-    var sinAsientos = Model.Any(v => (v.AsientosDisponibles ?? 0) < pasajeros);
 }
 
 @* Seleccion de vuelo y asiento *@
@@ -18,15 +9,15 @@
 
 <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
 
-@if (sinAsientos)
+@if (ViewData["SinAsientos"] is true)
 {
     <div class="alert alert-warning" role="status">
-        No quedan asientos disponibles en este vuelo para @pasajeros @(pasajeros == 1 ? "pasajero" : "pasajeros").
+        No quedan asientos disponibles en este vuelo para @ViewData["Pasajeros"] @(ViewData["Pasajeros"] is 1 ? "pasajero" : "pasajeros").
         <a asp-controller="Busqueda" asp-action="Index" class="alert-link">Elegir otro vuelo</a>
     </div>
 }
 
-<div class="selector-asientos" data-pasajeros="@pasajeros" data-tramos="@Model.Count" data-seleccion="@previa">
+<div class="selector-asientos" data-pasajeros="@ViewData["Pasajeros"]" data-tramos="@Model.Count" data-seleccion="@ViewData["Previa"]">
     @if (Model.Count > 1)
     {
         <ul class="nav nav-tabs mb-3" role="tablist">
@@ -45,26 +36,22 @@
     <div class="tab-content">
         @for (var t = 0; t < Model.Count; t++)
         {
-            var v = Model[t];
             <div class="tab-pane fade @(t == 0 ? "show active" : "")" id="tramo-@(t + 1)" role="tabpanel" aria-labelledby="tab-tramo-@(t + 1)">
                 <dl class="row barra-vuelo small">
                     <dt class="col-6 col-md-2">Vuelo</dt>
-                    <dd class="col-6 col-md-2">@v.Codigo</dd>
+                    <dd class="col-6 col-md-2">@Model[t].Codigo</dd>
                     <dt class="col-6 col-md-2">Salida – llegada</dt>
-                    <dd class="col-6 col-md-2">@v.HorarioTexto</dd>
+                    <dd class="col-6 col-md-2">@Model[t].HorarioTexto</dd>
                     <dt class="col-6 col-md-2">Capacidad máxima</dt>
-                    <dd class="col-6 col-md-2">@(v.Capacidad ?? 0) asientos</dd>
+                    <dd class="col-6 col-md-2">@(Model[t].Capacidad ?? 0) asientos</dd>
                     <dt class="col-6 col-md-2">Fecha</dt>
-                    <dd class="col-6 col-md-2">@v.DiaTexto @v.FechaTexto</dd>
+                    <dd class="col-6 col-md-2">@Model[t].DiaTexto @Model[t].FechaTexto</dd>
                     <dt class="col-6 col-md-2">Aeronave</dt>
-                    <dd class="col-6 col-md-2">@v.AeronaveTexto</dd>
+                    <dd class="col-6 col-md-2">@Model[t].AeronaveTexto</dd>
                     <dt class="col-6 col-md-2">Disponibles</dt>
-                    <dd class="col-6 col-md-2">@(v.AsientosDisponibles ?? 0)</dd>
+                    <dd class="col-6 col-md-2">@(Model[t].AsientosDisponibles ?? 0)</dd>
                 </dl>
-                @{
-                    ViewData["Tramo"] = t + 1;
-                }
-                <partial name="_CabinaSeleccion" model="v" view-data="ViewData" />
+                <partial name="_CabinaSeleccion" model="Model[t]" view-data='new ViewDataDictionary(ViewData) { { "Tramo", t + 1 } }' />
             </div>
         }
     </div>
@@ -92,7 +79,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @for (var p = 1; p <= pasajeros; p++)
+                        @for (var p = 1; p <= (int)ViewData["Pasajeros"]!; p++)
                         {
                             <tr>
                                 <td>
@@ -122,12 +109,12 @@
                 {
                     <input type="hidden" name="vuelos" value="@v._id" />
                 }
-                <input type="hidden" name="pasajeros" value="@pasajeros" />
+                <input type="hidden" name="pasajeros" value="@ViewData["Pasajeros"]" />
                 <div id="asientosElegidos"></div>
                 <p class="small text-danger" id="faltaAsiento" role="status"></p>
                 <div class="d-flex flex-wrap gap-2">
                     <button type="submit" class="btn btn-primary" disabled data-texto-cargando="Comprobando disponibilidad…">Continuar</button>
-                    <a class="btn btn-outline-secondary" asp-controller="Busqueda" asp-action="Disponibilidad" asp-route-id="@Model[0]._id" asp-route-pasajeros="@pasajeros">Regresar</a>
+                    <a class="btn btn-outline-secondary" asp-controller="Busqueda" asp-action="Disponibilidad" asp-route-id="@Model[0]._id" asp-route-pasajeros="@ViewData["Pasajeros"]">Regresar</a>
                 </div>
             </form>
         </div>

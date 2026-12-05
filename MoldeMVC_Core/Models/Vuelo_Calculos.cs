@@ -1,4 +1,6 @@
 ﻿using System.Globalization;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace MoldeMVC_Core.Models
@@ -40,6 +42,9 @@ namespace MoldeMVC_Core.Models
         public string DiaTexto => NombreDia(frecuencia?.diaSemana ?? 0);
 
         [BsonIgnore]
+        public string SalidaTexto => Salida.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        [BsonIgnore]
         public string HorarioTexto => frecuencia == null ? "" : Hora(frecuencia.horaSalida) + " - " + Hora(frecuencia.horaLlegada);
 
         // Texto corto para listas desplegables: "15/12/2026 09:00 UIO → GYE"
@@ -57,6 +62,23 @@ namespace MoldeMVC_Core.Models
 
         [BsonIgnore]
         public int? AsientosDisponibles => aeronave == null ? null : Math.Max(0, aeronave.capacidadAsientos - AsientosOcupados);
+
+        // Fecha para los enlaces y formularios ("2026-12-15")
+        [BsonIgnore]
+        public string FechaIso => fechaOperacion.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        [BsonIgnore]
+        public int CapacidadMaxima => Capacidad ?? 0;
+
+        // Aviso de la disponibilidad para los pasajeros buscados (null si no hace falta)
+        public string? AvisoDisponibilidad(int pasajeros)
+        {
+            var disponibles = AsientosDisponibles ?? 0;
+            if (disponibles == 0) return "No quedan asientos disponibles en este vuelo.";
+            if (disponibles < pasajeros) return Itinerario.QuedanTexto(disponibles, "Solo") + " para " + pasajeros + " pasajeros.";
+            if (disponibles <= 2) return Itinerario.QuedanTexto(disponibles) + ".";
+            return null;
+        }
 
         [BsonIgnore]
         public string DisponibilidadTexto => AsientosDisponibles == null ? "Sin aeronave" : AsientosDisponibles + " de " + Capacidad;
@@ -133,6 +155,111 @@ namespace MoldeMVC_Core.Models
             }
         }
 
+        // Un vuelo cancelado, completado o de una fecha pasada ya no admite reservas
+        public bool AdmiteReservas(DateTime hoy)
+        {
+            return estado != "CANCELADO" && estado != "COMPLETADO" && fechaOperacion.Date >= hoy.Date;
+        }
+
+        // Indica si algun vuelo no tiene asientos para todos los pasajeros
+        public static bool FaltanAsientos(List<Vuelo> vuelos, int pasajeros)
+        {
+            return vuelos.Any(v => (v.AsientosDisponibles ?? 0) < pasajeros);
+        }
+
+        // ---------- Programacion de vuelos (formulario) ----------
+
+        // Frecuencias de todas las rutas: "UIO → GYE · Lunes · 09:00 - 10:00", marcando las inactivas
+        public static SelectList OpcionesFrecuencias(List<Ruta> rutas, int? seleccion)
+        {
+            var frecuencias = rutas
+                .SelectMany(r => r.frecuencias.Select(f => new { r, f }))
+                .OrderBy(x => x.f.diaSemana).ThenBy(x => x.f.horaSalida)
+                .Select(x => new
+                {
+                    Id = x.f.idSql,
+                    Texto = x.r.origen.codigoIATA + " → " + x.r.destino.codigoIATA + " · " + x.f.DiaTexto
+                            + " · " + x.f.HorarioTexto
+                            + (x.f.activa && x.r.activa ? "" : " (inactiva)")
+                });
+            return new SelectList(frecuencias, "Id", "Texto", seleccion);
+        }
+
+        // Aeronaves marcando las que no estan disponibles
+        public static SelectList OpcionesAeronaves(List<Aeronave> aeronaves, string? seleccion)
+        {
+            return new SelectList(
+                aeronaves.Select(a => new { Id = a._id, Texto = a.Texto + (a.estado == "DISPONIBLE" ? "" : " (no disponible)") }),
+                "Id", "Texto", seleccion);
+        }
+
+        // Arma el documento: se COPIAN (embeben) los datos de la ruta, la frecuencia y la aeronave
+        public static Vuelo Armar(Vuelo form, Vuelo? original, Ruta ruta, Aeronave? aeronave)
+        {
+            var frecuencia = ruta.frecuencias.First(f => f.idSql == form.frecuencia.idSql);
+            return new Vuelo
+            {
+                _id = original?._id ?? ObjectId.GenerateNewId().ToString(),
+                idSql = original?.idSql ?? 0, // en Create se asigna antes de insertar
+                fechaOperacion = MoldeMVC_Core.Data.AerolineaMongoContext.SoloFecha(form.fechaOperacion),
+                estado = form.estado,
+                ruta = new RutaVuelo
+                {
+                    rutaId = ruta._id,
+                    tarifaReferencial = ruta.tarifaReferencial,
+                    origen = ruta.origen,
+                    destino = ruta.destino
+                },
+                frecuencia = new FrecuenciaVuelo
+                {
+                    idSql = frecuencia.idSql,
+                    diaSemana = frecuencia.diaSemana,
+                    horaSalida = frecuencia.horaSalida,
+                    horaLlegada = frecuencia.horaLlegada
+                },
+                aeronave = aeronave?.Resumen()
+            };
+        }
+
+        // Reglas del vuelo armado que no necesitan la base. Devuelve (campo, mensaje) de cada error.
+        // original = null en Create; tieneAsignaciones = el vuelo ya tiene asientos asignados
+        public List<(string Campo, string Mensaje)> ErroresProgramacion(Vuelo? original, Ruta ruta, Aeronave? aeronave, bool tieneAsignaciones)
+        {
+            var errores = new List<(string Campo, string Mensaje)>();
+
+            // La fecha debe caer en el dia de la frecuencia
+            var errorDia = ValidarDiaFrecuencia();
+            if (errorDia != null)
+            {
+                errores.Add(("fechaOperacion", errorDia));
+            }
+
+            // Los vuelos nuevos solo sobre rutas y frecuencias activas
+            var frecuenciaRuta = ruta.frecuencias.First(f => f.idSql == frecuencia.idSql);
+            if (original == null && (!frecuenciaRuta.activa || !ruta.activa))
+            {
+                errores.Add(("frecuencia.idSql", "La ruta o la frecuencia está inactiva."));
+            }
+
+            // La aeronave nueva debe estar disponible
+            if (aeronave != null && original?.aeronave?.aeronaveId != aeronave._id && aeronave.estado != "DISPONIBLE")
+            {
+                errores.Add(("aeronave.aeronaveId", "La aeronave seleccionada no está disponible."));
+            }
+
+            // Un vuelo con asientos asignados no cambia su programacion ni pierde la aeronave
+            if (original != null && tieneAsignaciones)
+            {
+                var cambiaProgramacion = original.frecuencia.idSql != frecuencia.idSql || original.fechaOperacion != fechaOperacion;
+                var quitaAeronave = original.aeronave != null && aeronave == null;
+                if (cambiaProgramacion || quitaAeronave)
+                {
+                    errores.Add(("", "El vuelo tiene asientos asignados: no se puede cambiar su frecuencia o fecha, ni quitarle la aeronave."));
+                }
+            }
+            return errores;
+        }
+
         // Arma el listado de asientos de la aeronave marcando los ocupados
         // (PENDIENTE = reservado en morado, CONFIRMADA = ocupado en rojo)
         public void CalcularAsientos(Aeronave? aeronaveCompleta, IEnumerable<Asignacion> asignacionesQueOcupan)
@@ -169,5 +296,38 @@ namespace MoldeMVC_Core.Models
         public string EstadoTexto => Estado == "OCUPADO" ? "Ocupado" : Estado == "RESERVADO" ? "Reservado" : "Disponible";
         // Colores de los asientos: verde disponible, morado reservado, rojo ocupado (aerolinea.css)
         public string ClaseEstado => Estado == "OCUPADO" ? "asiento-ocupado" : Estado == "RESERVADO" ? "asiento-reservado" : "asiento-disponible";
+
+        // Asientos por su codigo (1D, 2I...) para dibujar el plano
+        public static Dictionary<string, AsientoVuelo> PorCodigo(List<AsientoVuelo> asientos)
+        {
+            return asientos.GroupBy(a => a.Codigo).ToDictionary(g => g.Key, g => g.First());
+        }
+
+        // Lados (D arriba, I abajo) y filas del plano del Phenom 300E
+        public static readonly string[] Lados = { "D", "I" };
+        public static readonly int[] FilasCabina = { 1, 2, 3, 4 };
+
+        // Asiento de la fila n y el lado indicado (null si no existe)
+        public static AsientoVuelo? Buscar(List<AsientoVuelo> asientos, int n, string lado)
+        {
+            return PorCodigo(asientos).GetValueOrDefault(n + lado);
+        }
+
+        // La puerta de acceso ocupa el lugar del asiento 1I
+        public static bool EsPuerta(int n, string lado)
+        {
+            return n + lado == "1I";
+        }
+
+        // Posicion en la grilla del plano: columna segun la fila del asiento (1 a 4) y fila segun el lado (D o I)
+        public static string ClaseColumna(int n)
+        {
+            return n switch { 1 => "pos-c2", 2 => "pos-c3", 3 => "pos-c5", _ => "pos-c6" };
+        }
+
+        public static string ClaseFila(string lado)
+        {
+            return lado == "D" ? "pos-f1" : "pos-f3";
+        }
     }
 }

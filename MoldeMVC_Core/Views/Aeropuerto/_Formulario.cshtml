@@ -24,7 +24,7 @@
         </div>
     </div>
 </div>
-@if (!string.IsNullOrEmpty(Model._id))
+@if (!Model.EsNuevo)
 {
     <p class="text-muted small mt-3">Al guardar se actualizan también los datos del aeropuerto copiados en sus rutas y vuelos.</p>
 }

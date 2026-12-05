@@ -1,9 +1,6 @@
 ﻿@{
     ViewData["Title"] = "Buscar vuelos";
     ViewData["ConLimpiar"] = true;
-    var destinos = ViewBag.DestinosConDias as List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)>
-                   ?? new List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)>();
-    var origen = ViewBag.OrigenElegido as Aeropuerto;
 }
 
 @* Busqueda de vuelos con el panel de dias de operacion *@
@@ -23,8 +20,8 @@
         </div>
     </div>
     <aside class="col-lg-4" aria-labelledby="tituloDias">
-        <h2 id="tituloDias" class="h5">Días de operación@(origen == null ? "" : " desde " + origen.localidad)</h2>
-        @if (destinos.Count == 0)
+        <h2 id="tituloDias" class="h5">Días de operación@(ViewData["DesdeTexto"])</h2>
+        @if (ViewBag.DestinosConDias is not List<(AeropuertoResumen Destino, AeropuertoResumen? Escala, List<int> Dias)> destinos || destinos.Count == 0)
         {
             <p class="text-muted">No hay destinos disponibles desde este origen.</p>
         }
@@ -39,7 +36,7 @@
                     {
                         <tr>
                             <td>
-                                @origen?.localidad – @d.Destino.localidad
+                                @ViewData["OrigenLocalidad"] – @d.Destino.localidad
                                 @if (d.Escala != null)
                                 {
                                     <div class="small text-muted">escala en @d.Escala.localidad</div>

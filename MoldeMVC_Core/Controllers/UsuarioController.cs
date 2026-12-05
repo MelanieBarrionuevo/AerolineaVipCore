@@ -9,8 +9,8 @@ namespace MoldeMVC_Core.Controllers
 {
     //******************** Controlador de Gestion de Usuarios y Roles ********************
     // Superusuario y Administrador gestionan los usuarios y sus roles.
-    // Sin ViewModel: las vistas reciben IdentityUser y los roles en ViewBag,
-    // y el formulario envia la lista de roles marcados.
+    // Sin ViewModel: la tabla recibe la lista de filas (usuario, roles) y el panel
+    // recibe IdentityUser y las casillas de roles en ViewData.
     [Authorize(Roles = RolesSistema.Superusuario + "," + RolesSistema.Administrador)]
     public class UsuarioController : Controller
     {
@@ -33,37 +33,46 @@ namespace MoldeMVC_Core.Controllers
         // GET: Usuario?usuarioId=...  (tabla de usuarios y, al lado, el panel de roles del elegido)
         public async Task<IActionResult> Index(string? usuarioId)
         {
-            var usuarios = new List<IdentityUser>();
-            var rolesPorUsuario = new Dictionary<string, IList<string>>();
             try
             {
-                usuarios = await _userManager.Users.OrderBy(u => u.UserName).ToListAsync();
+                var usuarios = await _userManager.Users.OrderBy(u => u.UserName).ToListAsync();
+                var rolesPorUsuario = new Dictionary<string, IList<string>>();
                 foreach (var user in usuarios)
                 {
                     rolesPorUsuario[user.Id] = await _userManager.GetRolesAsync(user);
                 }
 
+                IdentityUser? seleccionado = null;
                 if (!string.IsNullOrEmpty(usuarioId))
                 {
-                    var seleccionado = usuarios.FirstOrDefault(u => u.Id == usuarioId);
+                    seleccionado = await _userManager.FindByIdAsync(usuarioId);
                     if (seleccionado == null)
                     {
                         TempData["Error"] = "El usuario ya no existe.";
                     }
                     else
                     {
-                        ViewBag.Seleccionado = seleccionado;
-                        await CargarRolesAsync(rolesPorUsuario[seleccionado.Id]);
+                        // Panel lateral con las casillas de roles del usuario elegido
+                        var existentes = await _roleManager.Roles.OrderBy(r => r.Name).Select(r => r.Name!).ToListAsync();
+                        ViewData["Seleccionado"] = seleccionado;
+                        ViewData["CorreoSeleccionado"] = string.IsNullOrEmpty(seleccionado.Email) ? "—" : seleccionado.Email;
+                        ViewData["OpcionesRoles"] = RolesSistema.OpcionesRoles(existentes, rolesPorUsuario[seleccionado.Id], User.IsInRole(RolesSistema.Superusuario));
+                        ViewData["DesdePanel"] = true;
+                        ViewData["DesdePanelTexto"] = "true"; // valor del campo oculto (un bool se escribiria como "value")
                     }
                 }
+
+                // Con panel abierto la tabla ocupa 8 columnas; sin panel, todo el ancho
+                ViewData["ClaseTabla"] = seleccionado == null ? "col-12" : "col-lg-8";
+                return View(RolesSistema.FilasUsuarios(usuarios, rolesPorUsuario, seleccionado?.Id));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al listar los usuarios.");
                 TempData["Error"] = "No se pudieron cargar los usuarios. Intente de nuevo.";
+                ViewData["ClaseTabla"] = "col-12";
+                return View(new List<(IdentityUser Usuario, IList<string> Roles, string ClaseFila)>());
             }
-            ViewBag.RolesPorUsuario = rolesPorUsuario;
-            return View(usuarios);
         }
 
         // ======================= EDITAR ROLES =======================
@@ -72,10 +81,23 @@ namespace MoldeMVC_Core.Controllers
         public async Task<IActionResult> EditarRoles(string usuarioId)
         {
             if (string.IsNullOrEmpty(usuarioId)) return NotFound();
-            var user = await _userManager.FindByIdAsync(usuarioId);
-            if (user == null) return NotFound();
-            await CargarRolesAsync(await _userManager.GetRolesAsync(user));
-            return View(user);
+            try
+            {
+                var user = await _userManager.FindByIdAsync(usuarioId);
+                if (user == null) return NotFound();
+
+                var existentes = await _roleManager.Roles.OrderBy(r => r.Name).Select(r => r.Name!).ToListAsync();
+                ViewData["OpcionesRoles"] = RolesSistema.OpcionesRoles(existentes, await _userManager.GetRolesAsync(user), User.IsInRole(RolesSistema.Superusuario));
+                ViewData["DesdePanel"] = false;
+                ViewData["DesdePanelTexto"] = "false"; // valor del campo oculto (un bool se escribiria como "value")
+                return View(user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al abrir los roles del usuario.");
+                TempData["Error"] = "No se pudieron cargar los roles del usuario. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // POST: Usuario/EditarRoles  (lo usan el panel lateral y la pantalla EditarRoles)
@@ -83,85 +105,50 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditarRoles(string usuarioId, string[] roles, bool desdePanel = false)
         {
-            var user = await _userManager.FindByIdAsync(usuarioId);
-            if (user == null) return NotFound();
-
             try
             {
+                var user = await _userManager.FindByIdAsync(usuarioId);
+                if (user == null) return NotFound();
+
                 var rolesActuales = await _userManager.GetRolesAsync(user);
                 var rolesExistentes = await _roleManager.Roles.Select(r => r.Name!).ToListAsync();
-                var rolesSeleccionados = (roles ?? Array.Empty<string>())
-                    .Where(rolesExistentes.Contains).Distinct().ToList();
+                var rolesSeleccionados = RolesSistema.Elegidos(roles, rolesExistentes);
 
-                // Validacion en el servidor: solo el Superusuario da o quita roles elevados
-                if (!User.IsInRole(RolesSistema.Superusuario))
+                // Validacion en el servidor (reglas en PermisosSistema)
+                var error = RolesSistema.ErrorCambioRoles(User.IsInRole(RolesSistema.Superusuario),
+                    user.Id == _userManager.GetUserId(User), rolesActuales, rolesSeleccionados);
+                if (error != null)
                 {
-                    if (rolesActuales.Contains(RolesSistema.Superusuario))
+                    TempData["Error"] = error;
+                }
+                else
+                {
+                    // Solo se quitan y agregan los roles que cambiaron
+                    var cambios = RolesSistema.CambiosDeRoles(rolesActuales, rolesSeleccionados);
+                    var quito = cambios.Quitar.Count == 0 || (await _userManager.RemoveFromRolesAsync(user, cambios.Quitar)).Succeeded;
+                    var agrego = cambios.Agregar.Count == 0 || (await _userManager.AddToRolesAsync(user, cambios.Agregar)).Succeeded;
+                    if (!quito || !agrego)
                     {
-                        TempData["Error"] = "Solo el Superusuario puede cambiar los roles de otro Superusuario.";
-                        return Volver(desdePanel, user.Id);
+                        TempData["Error"] = "No se pudieron actualizar los roles. Intente de nuevo.";
                     }
-                    var cambiaElevados = RolesSistema.Elevados.Any(r => rolesActuales.Contains(r) != rolesSeleccionados.Contains(r));
-                    if (cambiaElevados)
+                    else
                     {
-                        TempData["Error"] = "Solo el Superusuario puede asignar o quitar los roles Superusuario y Administrador.";
-                        return Volver(desdePanel, user.Id);
+                        // Copia al usuario los permisos de todos sus roles (union de claims)
+                        await _servicioPermisos.SincronizarPermisosUsuarioAsync(user, rolesSeleccionados);
+
+                        // Actualiza la estampa de seguridad para refrescar la sesion del usuario
+                        await _userManager.UpdateSecurityStampAsync(user);
+                        TempData["Mensaje"] = "Roles de " + user.UserName + " actualizados.";
                     }
                 }
-                // No se puede quitar el rol Superusuario a uno mismo (evita quedar sin acceso)
-                if (user.Id == _userManager.GetUserId(User) && rolesActuales.Contains(RolesSistema.Superusuario)
-                    && !rolesSeleccionados.Contains(RolesSistema.Superusuario))
-                {
-                    TempData["Error"] = "No puede quitarse a sí mismo el rol Superusuario.";
-                    return Volver(desdePanel, user.Id);
-                }
-
-                // Solo se quitan y agregan los roles que cambiaron
-                var quitar = rolesActuales.Except(rolesSeleccionados).ToList();
-                var agregar = rolesSeleccionados.Except(rolesActuales).ToList();
-                if (quitar.Count > 0)
-                {
-                    var r1 = await _userManager.RemoveFromRolesAsync(user, quitar);
-                    if (!r1.Succeeded) throw new InvalidOperationException(string.Join("; ", r1.Errors.Select(e => e.Description)));
-                }
-                if (agregar.Count > 0)
-                {
-                    var r2 = await _userManager.AddToRolesAsync(user, agregar);
-                    if (!r2.Succeeded) throw new InvalidOperationException(string.Join("; ", r2.Errors.Select(e => e.Description)));
-                }
-
-                // Copia al usuario los permisos de todos sus roles (union de claims)
-                await _servicioPermisos.SincronizarPermisosUsuarioAsync(user, rolesSeleccionados);
-
-                // Actualiza la estampa de seguridad para refrescar la sesion del usuario
-                await _userManager.UpdateSecurityStampAsync(user);
-
-                TempData["Mensaje"] = "Roles de " + user.UserName + " actualizados.";
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al actualizar los roles del usuario {Usuario}.", user.UserName);
+                _logger.LogError(ex, "Error al actualizar los roles del usuario {Usuario}.", usuarioId);
                 TempData["Error"] = "No se pudieron actualizar los roles. Intente de nuevo.";
             }
-            return Volver(desdePanel, user.Id);
-        }
-
-        // ======================= METODOS DE APOYO =======================
-
-        private IActionResult Volver(bool desdePanel, string usuarioId)
-        {
-            return desdePanel
-                ? RedirectToAction(nameof(Index), new { usuarioId })
-                : RedirectToAction(nameof(Index));
-        }
-
-        // Roles existentes y roles del usuario para las casillas del formulario
-        private async Task CargarRolesAsync(IList<string> rolesUsuario)
-        {
-            ViewBag.RolesExistentes = await _roleManager.Roles.OrderBy(r => r.Name).Select(r => r.Name!).ToListAsync();
-            ViewBag.RolesUsuario = rolesUsuario;
-            // El Superusuario puede dar o quitar Superusuario/Administrador; el Administrador no
-            ViewBag.PuedeAsignarElevados = User.IsInRole(RolesSistema.Superusuario);
+            // Desde el panel se vuelve con el mismo usuario abierto
+            return RedirectToAction(nameof(Index), new { usuarioId = desdePanel ? usuarioId : null });
         }
     }
     //*************************************************************************************

@@ -1,49 +1,42 @@
-﻿@using System.Security.Claims
-@model Reserva
-@{
-    var comprobante = (ComprobanteCompra)ViewData["Comprobante"]!;
-    var emisor = ViewData["Emisor"] as DatosEmisor;
-    var compra = Model.CompraDatos!;
-    var pago = compra.pagos.FirstOrDefault(p => p.estado == "APROBADO") ?? compra.UltimoPago;
-}
+﻿@model Reserva
 
 @* Vista previa del comprobante academico; es lo que se imprime *@
 <article class="card mb-3 comprobante" aria-labelledby="tituloVista">
     <div class="card-body">
-        <h2 id="tituloVista" class="visually-hidden">Vista previa del comprobante @comprobante.numero</h2>
+        <h2 id="tituloVista" class="visually-hidden">Vista previa del comprobante @((ViewData["Comprobante"] as ComprobanteCompra)!.numero)</h2>
         <div class="d-flex justify-content-between flex-wrap gap-2">
             <div>
-                <div class="h4 mb-0">@(emisor?.nombreComercial ?? "Aerolínea VIP")</div>
-                @if (emisor != null)
+                <div class="h4 mb-0">@DatosEmisor.NombreDe(ViewData["Emisor"] as DatosEmisor)</div>
+                @if (ViewData["Emisor"] != null)
                 {
-                    <div class="text-muted small">Identificación: @emisor.identificacion · @emisor.direccion</div>
+                    <div class="text-muted small">Identificación: @((ViewData["Emisor"] as DatosEmisor)!.identificacion) · @((ViewData["Emisor"] as DatosEmisor)!.direccion)</div>
                 }
             </div>
             <div class="text-end">
-                <div class="fw-bold">@comprobante.TipoTexto</div>
-                <div>N.º @comprobante.numero</div>
-                <span class="badge @Catalogo.ClaseEstado(comprobante.estado)">@comprobante.estado</span>
+                <div class="fw-bold">@((ViewData["Comprobante"] as ComprobanteCompra)!.TipoTexto)</div>
+                <div>N.º @((ViewData["Comprobante"] as ComprobanteCompra)!.numero)</div>
+                <span class="badge @Catalogo.ClaseEstado((ViewData["Comprobante"] as ComprobanteCompra)!.estado)">@((ViewData["Comprobante"] as ComprobanteCompra)!.estado)</span>
             </div>
         </div>
         <hr />
         <dl class="row">
             <dt class="col-sm-3">Fecha de emisión</dt>
-            <dd class="col-sm-9">@comprobante.fechaEmision.ToString("dd/MM/yyyy HH:mm")</dd>
+            <dd class="col-sm-9">@((ViewData["Comprobante"] as ComprobanteCompra)!.FechaHoraTexto)</dd>
             <dt class="col-sm-3">Cliente</dt>
             <dd class="col-sm-9">@ViewData["Cliente"]</dd>
             <dt class="col-sm-3">Reserva</dt>
             <dd class="col-sm-9">@Model.codigoReserva</dd>
-            @if (pago != null)
+            @if (Model.CompraDatos!.PagoComprobante != null)
             {
                 <dt class="col-sm-3">Pago</dt>
-                <dd class="col-sm-9">@pago.marcaTarjeta **** @pago.ultimosCuatroDigitos · @pago.codigoOperacion</dd>
+                <dd class="col-sm-9">@Model.CompraDatos.PagoComprobante.TarjetaTexto</dd>
             }
         </dl>
         <div class="table-responsive">
             <table class="table table-sm">
                 <thead><tr><th>Pasajero</th><th>Vuelo</th><th>Ruta</th><th>Fecha</th><th>Asiento</th><th class="text-end">Importe</th></tr></thead>
                 <tbody>
-                    @foreach (var a in Model.Asignaciones.Where(a => a.estado != "LIBERADA"))
+                    @foreach (var a in Model.AsignacionesComprobante)
                     {
                         <tr>
                             <td>@a.PasajeroTexto</td>
@@ -55,19 +48,19 @@
                         </tr>
                     }
                 </tbody>
-                <tfoot><tr><th colspan="5">Total</th><th class="text-end">@compra.ImporteTexto</th></tr></tfoot>
+                <tfoot><tr><th colspan="5">Total</th><th class="text-end">@Model.CompraDatos!.ImporteTexto</th></tr></tfoot>
             </table>
         </div>
         <p class="alert alert-info small mb-0" role="note">
-            @(string.IsNullOrWhiteSpace(emisor?.leyendaComprobante) ? DatosEmisor.LeyendaPredeterminada : emisor.leyendaComprobante)
+            @DatosEmisor.LeyendaDe(ViewData["Emisor"] as DatosEmisor)
         </p>
     </div>
 </article>
 
 <div class="d-flex flex-wrap gap-2 no-imprimir">
-    <a class="btn btn-primary" asp-action="Pdf" asp-route-id="@comprobante.numero" data-generando-pdf>Descargar PDF</a>
+    <a class="btn btn-primary" asp-action="Pdf" asp-route-id="@((ViewData["Comprobante"] as ComprobanteCompra)!.numero)" data-generando-pdf>Descargar PDF</a>
     <button type="button" class="btn btn-outline-primary" data-imprimir>Imprimir</button>
-    @if (Model.usuarioId == User.FindFirstValue(ClaimTypes.NameIdentifier))
+    @if (ViewData["EsTitular"] is true)
     {
         <a asp-controller="MiReserva" asp-action="Gestionar" asp-route-id="@Model._id" class="btn btn-outline-secondary">Ver la reserva</a>
     }

@@ -1,12 +1,8 @@
 ﻿@model Reserva
 
-@{
-    var esNuevo = string.IsNullOrEmpty(Model._id);
-}
-
 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 <div class="row g-3">
-    @if (esNuevo)
+    @if (Model.EsNuevo)
     {
         <input type="hidden" asp-for="estado" />
         <div class="col-md-6">
@@ -35,7 +31,7 @@
         <div class="form-text">Los asientos quedan reservados hasta esta fecha si no se paga.</div>
     </div>
 </div>
-@if (esNuevo)
+@if (Model.EsNuevo)
 {
     <p class="text-muted small mt-3">La reserva nace <strong>PENDIENTE</strong>. El código (RV…) se genera al guardar.</p>
 }

@@ -1,15 +1,12 @@
 ﻿@model List<Reserva>
 @{
     ViewData["Title"] = "Mis reservas";
-    var pagina = ViewData["Pagina"] as int? ?? 1;
-    var paginas = ViewData["Paginas"] as int? ?? 1;
-    var tieneReservas = ViewData["TieneReservas"] as bool? == true;
 }
 
 @* Solo las reservas del usuario autenticado *@
 <h1>Mis reservas</h1>
 
-@if (!tieneReservas)
+@if (ViewData["TieneReservas"] is not true)
 {
     <div class="alert alert-info" role="status">
         Aún no tiene reservas.
@@ -80,21 +77,21 @@ else
             </table>
         </div>
 
-        @if (paginas > 1)
+        @if ((int)ViewData["Paginas"]! > 1)
         {
             <nav aria-label="Páginas de reservas">
                 <ul class="pagination">
-                    <li class="page-item @(pagina == 1 ? "disabled" : "")">
-                        <a class="page-link" asp-action="Index" asp-route-pagina="@(pagina - 1)" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]" asp-route-estado="@ViewData["Estado"]">« Anterior</a>
+                    <li class="page-item @((int)ViewData["Pagina"]! == 1 ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-pagina="@((int)ViewData["Pagina"]! - 1)" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]" asp-route-estado="@ViewData["Estado"]">« Anterior</a>
                     </li>
-                    @for (var i = 1; i <= paginas; i++)
+                    @for (var i = 1; i <= (int)ViewData["Paginas"]!; i++)
                     {
-                        <li class="page-item @(i == pagina ? "active" : "")" aria-current="@(i == pagina ? "page" : null)">
+                        <li class="page-item @(i == (int)ViewData["Pagina"]! ? "active" : "")" aria-current="@(i == (int)ViewData["Pagina"]! ? "page" : null)">
                             <a class="page-link" asp-action="Index" asp-route-pagina="@i" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]" asp-route-estado="@ViewData["Estado"]">@i</a>
                         </li>
                     }
-                    <li class="page-item @(pagina == paginas ? "disabled" : "")">
-                        <a class="page-link" asp-action="Index" asp-route-pagina="@(pagina + 1)" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]" asp-route-estado="@ViewData["Estado"]">Siguiente »</a>
+                    <li class="page-item @((int)ViewData["Pagina"]! == (int)ViewData["Paginas"]! ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-pagina="@((int)ViewData["Pagina"]! + 1)" asp-route-desde="@ViewData["Desde"]" asp-route-hasta="@ViewData["Hasta"]" asp-route-estado="@ViewData["Estado"]">Siguiente »</a>
                     </li>
                 </ul>
             </nav>

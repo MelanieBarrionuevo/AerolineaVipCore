@@ -29,6 +29,102 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public PagoCompra? UltimoPago => pagos.OrderBy(p => p.fechaPago).LastOrDefault();
 
+        // Pagos por resultado (reporte de compras)
+        [BsonIgnore]
+        public int PagosAprobados => pagos.Count(p => p.estado == "APROBADO");
+
+        [BsonIgnore]
+        public int PagosRechazados => pagos.Count(p => p.estado == "RECHAZADO");
+
+        // "VISA **** 1111" del ultimo pago, o «—»
+        [BsonIgnore]
+        public string UltimoPagoTexto => UltimoPago == null ? "—" : UltimoPago.marcaTarjeta + " **** " + UltimoPago.ultimosCuatroDigitos;
+
+        // Total de las compras pagadas
+        public static decimal TotalPagado(IEnumerable<Compra> compras)
+        {
+            return compras.Where(c => c.estado == "PAGADA").Sum(c => c.importe);
+        }
+
+        // Compra que aun no se guarda (formulario de creacion)
+        [BsonIgnore]
+        public bool EsNueva => string.IsNullOrEmpty(_id);
+
+        // Pagos y comprobantes en orden de fecha (detalle de la compra)
+        [BsonIgnore]
+        public List<PagoCompra> PagosOrdenados => pagos.OrderBy(p => p.fechaPago).ToList();
+
+        [BsonIgnore]
+        public List<ComprobanteCompra> ComprobantesOrdenados => comprobantes.OrderBy(c => c.fechaEmision).ToList();
+
+        // Los comprobantes se emiten para compras pagadas (confirmacion, factura) o anuladas (nota de credito)
+        [BsonIgnore]
+        public bool PuedeEmitirComprobante => estado == "PAGADA" || estado == "ANULADA";
+
+        // Tipo que se propone al emitir: nota de credito si la compra esta anulada
+        [BsonIgnore]
+        public string TipoComprobanteSugerido => estado == "ANULADA" ? "NOTA_CREDITO" : "CONFIRMACION";
+
+        // Importe de una compra: suma de los asientos que ocupa la reserva
+        public static decimal TotalReserva(IEnumerable<Asignacion> asignacionesQueOcupan)
+        {
+            return asignacionesQueOcupan.Sum(a => a.importeTramo);
+        }
+
+        // Estados del catalogo a los que puede pasar la compra (todos si es nueva)
+        public static List<Catalogo> EstadosElegibles(List<Catalogo> estados, string? estadoActual)
+        {
+            return estadoActual == null ? estados : estados.Where(e => EstadosPermitidos(estadoActual).Contains(e.codigo)).ToList();
+        }
+
+        // Completa un pago simulado: solo se guardan los 4 ultimos digitos de la tarjeta
+        public void PrepararPago(PagoCompra pago, string numeroTarjeta, string? codigoReserva)
+        {
+            var numero = numeroTarjeta.Replace(" ", "");
+            pago.importe = importe;
+            pago.ultimosCuatroDigitos = numero.Substring(numero.Length - 4);
+            pago.nombreTitular = pago.nombreTitular?.Trim().ToUpper();
+            pago.codigoOperacion = "SIM-" + (codigoReserva ?? "C" + idSql) + "-" + (pagos.Count + 1).ToString("D2");
+            pago.esSimulado = true;
+            pago.mensajeResultado = pago.estado == "APROBADO" ? "Pago simulado aprobado." : "Pago simulado rechazado.";
+        }
+
+        // Pago que se muestra en el comprobante: el aprobado, o el ultimo registrado
+        [BsonIgnore]
+        public PagoCompra? PagoComprobante => pagos.FirstOrDefault(p => p.estado == "APROBADO") ?? UltimoPago;
+
+        // Comprobante de la compra con ese numero (null si no existe)
+        public ComprobanteCompra? Comprobante(string? numero)
+        {
+            return comprobantes.FirstOrDefault(c => c.numero == numero);
+        }
+
+        // Cliente del comprobante desde AspNetUsers: nombres y apellidos del registro (claims) o el usuario, y el correo
+        public static string NombreCliente(Microsoft.AspNetCore.Identity.IdentityUser? usuario, IList<System.Security.Claims.Claim> claims)
+        {
+            if (usuario == null)
+            {
+                return "Usuario de la reserva";
+            }
+            var nombre = (claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.GivenName)?.Value + " " +
+                          claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Surname)?.Value).Trim();
+            return (string.IsNullOrEmpty(nombre) ? usuario.UserName : nombre) + " · " + usuario.Email;
+        }
+
+        // Comprobante de confirmacion emitido (si existe)
+        [BsonIgnore]
+        public ComprobanteCompra? ConfirmacionEmitida => comprobantes.FirstOrDefault(c => c.tipo == "CONFIRMACION" && c.estado == "EMITIDO");
+
+        // Nombre del titular de la tarjeta: solo letras y espacios, de 2 a 100
+        public static string? ValidarTitular(string? nombre)
+        {
+            if (string.IsNullOrWhiteSpace(nombre) || !System.Text.RegularExpressions.Regex.IsMatch(nombre.Trim(), "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{2,100}$"))
+            {
+                return "Escriba el nombre del titular (solo letras, de 2 a 100).";
+            }
+            return null;
+        }
+
         // Pago simulado (decision del grupo, documentada): una tarjeta que termina en 0000 se rechaza;
         // cualquier otra tarjeta valida se aprueba. No se consulta ningun banco.
         public static string ResultadoSimulado(string numero)
@@ -159,6 +255,27 @@ namespace MoldeMVC_Core.Models
     }
 
     // ======================================================================
+    // Pago embebido: CALCULOS para mostrarlo
+    // ======================================================================
+    public partial class PagoCompra
+    {
+        [BsonIgnore]
+        public string FechaTexto => fechaPago.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        // "VISA ···· 1111" (detalle de la compra)
+        [BsonIgnore]
+        public string TarjetaCortaTexto => marcaTarjeta + " ···· " + ultimosCuatroDigitos;
+
+        // "VISA **** 1111 · OP-000123" (comprobante)
+        [BsonIgnore]
+        public string TarjetaTexto => marcaTarjeta + " **** " + ultimosCuatroDigitos + " · " + codigoOperacion;
+
+        // "tarjeta credito · VISA **** 1111"
+        [BsonIgnore]
+        public string MetodoTexto => metodoPago.Replace("_", " ").ToLower() + " · " + marcaTarjeta + " **** " + ultimosCuatroDigitos;
+    }
+
+    // ======================================================================
     // Comprobante embebido: CALCULOS para mostrarlo
     // ======================================================================
     public partial class ComprobanteCompra
@@ -168,6 +285,9 @@ namespace MoldeMVC_Core.Models
 
         [BsonIgnore]
         public string FechaTexto => fechaEmision.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+        [BsonIgnore]
+        public string FechaHoraTexto => fechaEmision.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
         // La confirmacion no lleva importe en la lista (se muestra «—»)
         [BsonIgnore]

@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace MoldeMVC_Core.Models
@@ -18,6 +19,36 @@ namespace MoldeMVC_Core.Models
             referencia = referencia.Trim().ToUpper();
             nombre = nombre.Trim();
             tramos = tramos.OrderBy(t => t.orden).ToList();
+        }
+
+        // Tramos en su orden (formulario de edicion)
+        public void OrdenarTramos()
+        {
+            tramos = tramos.OrderBy(t => t.orden).ToList();
+        }
+
+        // Ids de los vuelos de los tramos, sin repetir (para consultarlos de una vez)
+        [BsonIgnore]
+        public List<string> VuelosIds => tramos.Select(t => t.vueloId).Distinct().ToList();
+
+        // Ids con formato valido de ObjectId (los demas no existen en la base)
+        [BsonIgnore]
+        public List<string> VuelosIdsValidos => VuelosIds.Where(v => ObjectId.TryParse(v, out _)).ToList();
+
+        // Todos los tramos apuntan a un vuelo que existe
+        public bool TodosLosVuelosExisten(List<Vuelo> existentes)
+        {
+            return existentes.Count >= VuelosIds.Count;
+        }
+
+        // Los tramos nuevos (idSql = 0) reciben su idSql desde "siguiente"; luego se normaliza
+        public void NumerarTramos(int siguiente)
+        {
+            foreach (var t in tramos.Where(t => t.idSql == 0))
+            {
+                t.idSql = siguiente++;
+            }
+            Normalizar();
         }
 
         // ---------- Resultado de busqueda ----------
@@ -51,6 +82,94 @@ namespace MoldeMVC_Core.Models
 
         [BsonIgnore]
         public bool Cancelado => Vuelos.Any(v => v.estado == "CANCELADO");
+
+        // ---------- Tarjeta de resultados ----------
+
+        // "VIP00012 + VIP00013"
+        [BsonIgnore]
+        public string CodigosTexto => string.Join(" + ", Vuelos.Select(v => v.Codigo));
+
+        // Id del bloque «Ver detalles» (unico por opcion)
+        [BsonIgnore]
+        public string IdDetalle => "detalle-" + string.Join("-", Vuelos.Select(v => v._id));
+
+        // Parametros para elegir los asientos: "vuelos=..&vuelos=.."
+        [BsonIgnore]
+        public string ConsultaVuelos => string.Join("&", Vuelos.Select(v => "vuelos=" + v._id));
+
+        [BsonIgnore]
+        public string ClaseTarjeta => Cancelado ? "tarjeta-cancelada" : "";
+
+        // Motivo por el que no se puede seleccionar (lo calcula PrepararTarjetas con los pasajeros)
+        [BsonIgnore]
+        public string? Motivo { get; set; }
+
+        // El motivo se muestra solo si el vuelo no esta cancelado ni lleno (esos tienen su propio aviso)
+        [BsonIgnore]
+        public bool MuestraMotivo => Motivo != null && !Cancelado && Disponibles > 0;
+
+        // Numero del tramo (1, 2...) de un vuelo dentro de la opcion
+        public int NumeroTramo(Vuelo vuelo)
+        {
+            return Vuelos.IndexOf(vuelo) + 1;
+        }
+
+        // " · tramo 2" solo cuando la opcion tiene escala
+        public string TramoTexto(Vuelo vuelo)
+        {
+            return Vuelos.Count > 1 ? " · tramo " + NumeroTramo(vuelo) : "";
+        }
+
+        // ---------- Busqueda de vuelos ----------
+
+        public static readonly string[] Horarios = { "Todos", "Mañana", "Tarde", "Noche" };
+
+        // Pasajeros fuera de 1..7 se toman como 1
+        public static int PasajerosValidos(int pasajeros)
+        {
+            return pasajeros is >= 1 and <= 7 ? pasajeros : 1;
+        }
+
+        // Validaciones del servidor de la busqueda (no se confia en el navegador)
+        public static List<string> ValidarBusqueda(string? origen, string? destino, DateTime? fecha, int pasajeros, DateTime hoy)
+        {
+            var errores = new List<string>();
+            if (string.IsNullOrEmpty(origen)) errores.Add("Seleccione el origen.");
+            if (string.IsNullOrEmpty(destino)) errores.Add("Seleccione el destino.");
+            if (!string.IsNullOrEmpty(origen) && origen == destino) errores.Add("El destino debe ser distinto del origen.");
+            if (fecha == null) errores.Add("Indique la fecha de salida.");
+            else if (fecha.Value.Date < hoy.Date) errores.Add("La fecha de salida no puede ser anterior a hoy.");
+            if (pasajeros < 1 || pasajeros > 7) errores.Add("La cantidad de pasajeros debe estar entre 1 y 7.");
+            return errores;
+        }
+
+        // Localidad de un aeropuerto de origen a partir de las rutas (o el codigo si no se encuentra)
+        public static string LocalidadDe(List<Ruta> rutas, string? codigo)
+        {
+            return rutas.Select(r => r.origen).FirstOrDefault(a => a.codigoIATA == codigo)?.localidad ?? codigo ?? "";
+        }
+
+        // "Quito → Guayaquil · Martes 15/12/2026 · 2 pasajeros"
+        public static string ResumenBusqueda(string origen, string destino, DateTime dia, int pasajeros)
+        {
+            return origen + " → " + destino + " · " + Vuelo.NombreDia(Vuelo.DiaSemana(dia)) + " " +
+                dia.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) + " · " + pasajeros + (pasajeros == 1 ? " pasajero" : " pasajeros");
+        }
+
+        // Filtro de horario (Mañana, Tarde o Noche); "Todos" deja todas las opciones
+        public static List<Itinerario> FiltrarPorHorario(List<Itinerario> opciones, string horario)
+        {
+            return horario is "Mañana" or "Tarde" or "Noche" ? opciones.Where(o => o.Franja == horario).ToList() : opciones;
+        }
+
+        // Calcula en cada opcion el motivo por el que no se puede seleccionar
+        public static void PrepararTarjetas(List<Itinerario> opciones, int pasajeros)
+        {
+            foreach (var opcion in opciones)
+            {
+                opcion.Motivo = opcion.MotivoNoSeleccionable(pasajeros);
+            }
+        }
 
         // null = se puede seleccionar; si no, el motivo para el cliente
         public string? MotivoNoSeleccionable(int pasajeros)

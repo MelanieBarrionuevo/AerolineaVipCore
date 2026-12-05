@@ -19,6 +19,14 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string Texto => matricula + " · " + ModeloTexto;
 
+        // Aeronave que aun no se guarda (formulario de creacion)
+        [BsonIgnore]
+        public bool EsNueva => string.IsNullOrEmpty(_id);
+
+        // Plano de asientos en orden de numero
+        [BsonIgnore]
+        public List<AsientoAeronave> AsientosOrdenados => asientos.OrderBy(a => a.numeroAsiento).ToList();
+
         // Vuelos asignados (para el detalle)
         [BsonIgnore]
         public List<Vuelo> Vuelos { get; set; } = new();

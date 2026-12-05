@@ -1,5 +1,4 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -48,8 +47,15 @@ namespace MoldeMVC_Core.Controllers
                 {
                     ModelState.AddModelError("hasta", "«Hasta» no puede ser anterior a «Desde».");
                 }
-                reservas = await ReservasPermitidasAsync();
+
+                // El cliente ve sus reservas; con Compras.Ver se ven todas
+                var verTodas = await _permisos.TienePermisoAsync(User, ModulosSistema.Compras, AccionesPermiso.Ver);
+                var usuarioId = _userManager.GetUserId(User)!;
+                reservas = await _viaje.ReservasConComprobantesAsync(usuarioId, verTodas);
                 ViewData["TieneComprobantes"] = reservas.Count > 0;
+
+                // Vista previa del comprobante elegido (se busca antes de filtrar la lista)
+                var seleccion = string.IsNullOrEmpty(ver) ? null : reservas.FirstOrDefault(r => r.CompraDatos!.Comprobante(ver) != null);
 
                 // Filtros sobre los comprobantes embebidos (en memoria: no se guarda nada)
                 if (ModelState.IsValid)
@@ -66,18 +72,19 @@ namespace MoldeMVC_Core.Controllers
                 reservas = reservas.Where(r => r.CompraDatos!.comprobantes.Count > 0)
                     .OrderByDescending(r => r.CompraDatos!.comprobantes.Max(c => c.fechaEmision)).ToList();
 
-                // Vista previa del comprobante elegido
-                if (!string.IsNullOrEmpty(ver))
+                if (seleccion != null)
                 {
-                    var seleccion = reservas.FirstOrDefault(r => r.CompraDatos!.comprobantes.Any(c => c.numero == ver))
-                        ?? (await ReservasPermitidasAsync()).FirstOrDefault(r => r.CompraDatos!.comprobantes.Any(c => c.numero == ver));
-                    if (seleccion != null)
+                    // Si el filtro oculto el comprobante elegido, se vuelve a leer completo
+                    if (seleccion.CompraDatos!.Comprobante(ver) == null)
                     {
-                        ViewData["Seleccion"] = seleccion;
-                        ViewData["Comprobante"] = seleccion.CompraDatos!.comprobantes.First(c => c.numero == ver);
-                        ViewData["Emisor"] = await _context.DatosEmisor.Find(Builders<DatosEmisor>.Filter.Empty).FirstOrDefaultAsync();
-                        ViewData["Cliente"] = await NombreClienteAsync(seleccion.usuarioId);
+                        seleccion = (await _viaje.ReservasConComprobantesAsync(usuarioId, verTodas)).First(r => r._id == seleccion._id);
                     }
+                    var usuario = await _userManager.FindByIdAsync(seleccion.usuarioId);
+                    ViewData["Seleccion"] = seleccion;
+                    ViewData["Comprobante"] = seleccion.CompraDatos!.Comprobante(ver);
+                    ViewData["Emisor"] = await _context.DatosEmisor.Find(Builders<DatosEmisor>.Filter.Empty).FirstOrDefaultAsync();
+                    ViewData["Cliente"] = Compra.NombreCliente(usuario, usuario == null ? new List<System.Security.Claims.Claim>() : await _userManager.GetClaimsAsync(usuario));
+                    ViewData["EsTitular"] = seleccion.usuarioId == usuarioId;
                 }
             }
             catch (MongoException ex)
@@ -93,14 +100,18 @@ namespace MoldeMVC_Core.Controllers
         {
             try
             {
-                var reserva = (await ReservasPermitidasAsync()).FirstOrDefault(r => r.CompraDatos!.comprobantes.Any(c => c.numero == id));
+                var verTodas = await _permisos.TienePermisoAsync(User, ModulosSistema.Compras, AccionesPermiso.Ver);
+                var reserva = (await _viaje.ReservasConComprobantesAsync(_userManager.GetUserId(User)!, verTodas))
+                    .FirstOrDefault(r => r.CompraDatos!.Comprobante(id) != null);
                 if (reserva == null)
                 {
                     return NotFound();
                 }
-                var comprobante = reserva.CompraDatos!.comprobantes.First(c => c.numero == id);
+                var comprobante = reserva.CompraDatos!.Comprobante(id)!;
                 var emisor = await _context.DatosEmisor.Find(Builders<DatosEmisor>.Filter.Empty).FirstOrDefaultAsync();
-                var archivo = await _pdf.GenerarAsync(reserva, comprobante, emisor, await NombreClienteAsync(reserva.usuarioId));
+                var usuario = await _userManager.FindByIdAsync(reserva.usuarioId);
+                var cliente = Compra.NombreCliente(usuario, usuario == null ? new List<System.Security.Claims.Claim>() : await _userManager.GetClaimsAsync(usuario));
+                var archivo = await _pdf.GenerarAsync(reserva, comprobante, emisor, cliente);
                 return File(archivo, "application/pdf", comprobante.numero + ".pdf");
             }
             catch (Exception ex)
@@ -109,28 +120,6 @@ namespace MoldeMVC_Core.Controllers
                 TempData["Error"] = "No se pudo generar el PDF. Intente de nuevo.";
                 return RedirectToAction(nameof(Index), new { ver = id });
             }
-        }
-
-        // ======================= METODOS DE APOYO =======================
-
-        private async Task<List<Reserva>> ReservasPermitidasAsync()
-        {
-            var verTodas = await _permisos.TienePermisoAsync(User, ModulosSistema.Compras, AccionesPermiso.Ver);
-            return await _viaje.ReservasConComprobantesAsync(_userManager.GetUserId(User)!, verTodas);
-        }
-
-        // Datos del cliente desde AspNetUsers (nombres y apellidos del registro, o el usuario)
-        private async Task<string> NombreClienteAsync(string usuarioId)
-        {
-            var usuario = await _userManager.FindByIdAsync(usuarioId);
-            if (usuario == null)
-            {
-                return "Usuario de la reserva";
-            }
-            var claims = await _userManager.GetClaimsAsync(usuario);
-            var nombre = (claims.FirstOrDefault(c => c.Type == ClaimTypes.GivenName)?.Value + " " +
-                          claims.FirstOrDefault(c => c.Type == ClaimTypes.Surname)?.Value).Trim();
-            return (string.IsNullOrEmpty(nombre) ? usuario.UserName : nombre) + " · " + usuario.Email;
         }
     }
 }

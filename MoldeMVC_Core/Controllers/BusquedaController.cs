@@ -37,28 +37,13 @@ namespace MoldeMVC_Core.Controllers
                 _logger.LogError(ex, "Error al cargar el formulario de busqueda.");
                 TempData["Error"] = "No se pudo cargar la búsqueda. Intente de nuevo.";
             }
+            // Datos del panel de dias de operacion y del formulario
+            ViewData["DesdeTexto"] = Aeropuerto.DesdeTexto(ViewBag.OrigenElegido as Aeropuerto);
+            ViewData["OrigenLocalidad"] = (ViewBag.OrigenElegido as Aeropuerto)?.localidad;
+            ViewData["SinDestinos"] = !(ViewBag.Destinos is SelectList destinos && destinos.Any());
             ViewData["Fecha"] = fecha?.ToString("yyyy-MM-dd");
-            ViewData["Pasajeros"] = pasajeros is >= 1 and <= 7 ? pasajeros : 1;
+            ViewData["Pasajeros"] = Itinerario.PasajerosValidos(pasajeros);
             return View();
-        }
-
-        // GET: Busqueda/Destinos?origen=UIO  (JSON para filtrar el destino con jQuery)
-        public async Task<IActionResult> Destinos(string? origen)
-        {
-            try
-            {
-                var destinos = Ruta.DestinosDesde(await _busqueda.RutasActivasAsync(), origen);
-                return Json(destinos.Select(d => new
-                {
-                    codigo = d.Destino.codigoIATA,
-                    texto = ServicioBusqueda.TextoDestino(d.Destino, d.Escala)
-                }));
-            }
-            catch (MongoException ex)
-            {
-                _logger.LogError(ex, "Error al consultar los destinos.");
-                return Json(Array.Empty<object>());
-            }
         }
 
         // ======================= RESULTADOS =======================
@@ -68,14 +53,8 @@ namespace MoldeMVC_Core.Controllers
         {
             try
             {
-                // ---------- Validaciones del servidor (no se confia en el navegador) ----------
-                var errores = new List<string>();
-                if (string.IsNullOrEmpty(origen)) errores.Add("Seleccione el origen.");
-                if (string.IsNullOrEmpty(destino)) errores.Add("Seleccione el destino.");
-                if (!string.IsNullOrEmpty(origen) && origen == destino) errores.Add("El destino debe ser distinto del origen.");
-                if (fecha == null) errores.Add("Indique la fecha de salida.");
-                else if (fecha.Value.Date < DateTime.Today) errores.Add("La fecha de salida no puede ser anterior a hoy.");
-                if (pasajeros < 1 || pasajeros > 7) errores.Add("La cantidad de pasajeros debe estar entre 1 y 7.");
+                // ---------- Validaciones del servidor (reglas en Itinerario_Calculos) ----------
+                var errores = Itinerario.ValidarBusqueda(origen, destino, fecha, pasajeros, DateTime.Today);
 
                 var rutas = await _busqueda.RutasActivasAsync();
                 var destinoElegido = Ruta.DestinosDesde(rutas, origen)
@@ -94,7 +73,7 @@ namespace MoldeMVC_Core.Controllers
 
                 var dia = fecha!.Value.Date;
                 var destinoAeropuerto = destinoElegido.Destino!;
-                var origenTexto = rutas.Select(r => r.origen).FirstOrDefault(a => a.codigoIATA == origen)?.localidad ?? origen;
+                var origenTexto = Itinerario.LocalidadDe(rutas, origen);
 
                 // Si la ruta no opera ese dia, se informa y no se inventan vuelos
                 if (!destinoElegido.Dias.Contains(Vuelo.DiaSemana(dia)))
@@ -110,25 +89,20 @@ namespace MoldeMVC_Core.Controllers
                         & Builders<Vuelo>.Filter.Ne(v => v.estado, "COMPLETADO"))
                     .ToListAsync();
 
-                var ids = vuelos.Select(v => v._id).ToList();
-                var asignaciones = await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.In(a => a.vueloId, ids));
+                var asignaciones = await _context.ObtenerAsignacionesQueOcupanAsync(Builders<Asignacion>.Filter.In(a => a.vueloId, vuelos.Select(v => v._id)));
                 Vuelo.CalcularOcupacion(vuelos, asignaciones);
 
-                var opciones = Itinerario.ArmarOpciones(vuelos, origen!, destino!, destinoElegido.Escala != null);
-                if (horario is "Mañana" or "Tarde" or "Noche")
-                {
-                    opciones = opciones.Where(o => o.Franja == horario).ToList();
-                }
+                var opciones = Itinerario.FiltrarPorHorario(
+                    Itinerario.ArmarOpciones(vuelos, origen!, destino!, destinoElegido.Escala != null), horario);
+                Itinerario.PrepararTarjetas(opciones, pasajeros);
 
                 ViewData["Origen"] = origen;
                 ViewData["Destino"] = destino;
                 ViewData["Fecha"] = dia.ToString("yyyy-MM-dd");
                 ViewData["Pasajeros"] = pasajeros;
                 ViewData["Horario"] = horario;
-                ViewData["Resumen"] = origenTexto + " → " + destinoAeropuerto.localidad + " · " +
-                    Vuelo.NombreDia(Vuelo.DiaSemana(dia)) + " " + dia.ToString("dd/MM/yyyy") + " · " +
-                    pasajeros + (pasajeros == 1 ? " pasajero" : " pasajeros");
-                ViewBag.Horarios = new SelectList(new[] { "Todos", "Mañana", "Tarde", "Noche" }, horario);
+                ViewData["Resumen"] = Itinerario.ResumenBusqueda(origenTexto, destinoAeropuerto.localidad, dia, pasajeros);
+                ViewBag.Horarios = new SelectList(Itinerario.Horarios, horario);
                 return View(opciones);
             }
             catch (MongoException ex)
@@ -164,7 +138,8 @@ namespace MoldeMVC_Core.Controllers
                 }
                 vuelo.CalcularAsientos(aeronave, asignaciones);
 
-                ViewData["Pasajeros"] = pasajeros is >= 1 and <= 7 ? pasajeros : 1;
+                ViewData["Pasajeros"] = Itinerario.PasajerosValidos(pasajeros);
+                ViewData["Aviso"] = vuelo.AvisoDisponibilidad(Itinerario.PasajerosValidos(pasajeros));
                 // Para volver a los resultados con la misma busqueda
                 ViewData["Origen"] = origen ?? vuelo.ruta.origen.codigoIATA;
                 ViewData["Destino"] = destino ?? vuelo.ruta.destino.codigoIATA;

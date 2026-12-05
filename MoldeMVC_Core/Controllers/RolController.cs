@@ -41,8 +41,10 @@ namespace MoldeMVC_Core.Controllers
         // ======================= CREAR =======================
 
         // GET: Rol/Create
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
+            // No consulta datos: no hay nada que esperar
+            await Task.CompletedTask;
             return View();
         }
 
@@ -87,9 +89,18 @@ namespace MoldeMVC_Core.Controllers
         public async Task<IActionResult> Edit(string id)
         {
             if (string.IsNullOrEmpty(id)) return NotFound();
-            var role = await _roleManager.FindByIdAsync(id);
-            if (role == null) return NotFound();
-            return View(role);
+            try
+            {
+                var role = await _roleManager.FindByIdAsync(id);
+                if (role == null) return NotFound();
+                return View(role);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al abrir el rol para editar.");
+                TempData["Error"] = "No se pudo abrir el rol. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // POST: Rol/Edit/5
@@ -97,7 +108,17 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(string id, string roleName)
         {
-            var role = await _roleManager.FindByIdAsync(id);
+            IdentityRole? role;
+            try
+            {
+                role = await _roleManager.FindByIdAsync(id);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al consultar el rol.");
+                TempData["Error"] = "No se pudo actualizar el rol. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
             if (role == null) return NotFound();
 
             if (string.IsNullOrWhiteSpace(roleName))
@@ -106,7 +127,7 @@ namespace MoldeMVC_Core.Controllers
                 return View(role);
             }
             // Los roles base del sistema se usan en el codigo: no se renombran
-            if (RolesSistema.Todos.Contains(role.Name) && role.Name != roleName.Trim())
+            if (RolesSistema.Bloqueado(role.Name, roleName))
             {
                 ModelState.AddModelError("", "Los roles base del sistema no se pueden renombrar.");
                 return View(role);
@@ -150,7 +171,7 @@ namespace MoldeMVC_Core.Controllers
                 var role = await _roleManager.FindByIdAsync(id);
                 if (role == null) return NotFound();
 
-                if (RolesSistema.Todos.Contains(role.Name))
+                if (RolesSistema.EsBase(role.Name))
                 {
                     TempData["Error"] = "Los roles base del sistema no se pueden eliminar.";
                     return RedirectToAction(nameof(Index));

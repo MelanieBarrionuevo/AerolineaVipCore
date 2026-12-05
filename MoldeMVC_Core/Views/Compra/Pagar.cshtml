@@ -2,15 +2,13 @@
 
 @{
     ViewData["Title"] = "Pago simulado";
-    var compra = (Compra)ViewData["Compra"]!;
-    var marcas = (List<Catalogo>)ViewData["ReglasMarcas"]!;
 }
 
 <h1>Pago simulado</h1>
-<p class="text-muted">Compra de la reserva @compra.ReservaTexto · <strong>@compra.ImporteTexto</strong></p>
+<p class="text-muted">Compra de la reserva @((ViewData["Compra"] as Compra)!.ReservaTexto) · <strong>@((ViewData["Compra"] as Compra)!.ImporteTexto)</strong></p>
 <div class="alert alert-info small">Pago <strong>simulado</strong>: no se cobra a ninguna tarjeta. Se valida el número con las reglas de la marca y solo se guardan los 4 últimos dígitos.</div>
 
-<form asp-action="Pagar" asp-route-id="@compra._id" method="post">
+<form asp-action="Pagar" asp-route-id="@((ViewData["Compra"] as Compra)!._id)" method="post">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
     <div class="row g-3">
         <div class="col-md-4">
@@ -50,7 +48,7 @@
     <table class="table table-sm w-auto mt-3 small">
         <thead><tr><th>Marca</th><th>Dígitos</th><th>Código</th><th>Empieza con</th></tr></thead>
         <tbody>
-        @foreach (var m in marcas)
+        @foreach (var m in (List<Catalogo>)ViewData["ReglasMarcas"]!)
         {
             <tr><td>@m.descripcion</td><td>@m.longitudNumero</td><td>@m.longitudCodigoSeguridad</td><td>@m.prefijosReferencia</td></tr>
         }
@@ -59,7 +57,7 @@
 
     <div class="mt-3">
         <button type="submit" class="btn btn-success">Continuar con el pago</button>
-        <a asp-action="Details" asp-route-id="@compra._id" class="btn btn-outline-secondary">Volver</a>
+        <a asp-action="Details" asp-route-id="@((ViewData["Compra"] as Compra)!._id)" class="btn btn-outline-secondary">Volver</a>
     </div>
 </form>
 

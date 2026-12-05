@@ -30,8 +30,6 @@ namespace MoldeMVC_Core.Controllers
             _logger = logger;
         }
 
-        private string UsuarioId => _userManager.GetUserId(User)!;
-
         // ======================= MIS RESERVAS =======================
 
         // GET: MiReserva?desde=...&hasta=...&estado=PENDIENTE&pagina=1
@@ -47,8 +45,9 @@ namespace MoldeMVC_Core.Controllers
                     ModelState.AddModelError("hasta", "«Hasta» no puede ser anterior a «Desde».");
                 }
 
+                var usuarioId = _userManager.GetUserId(User)!;
                 reservas = await _context.Reservas
-                    .Find(r => r.usuarioId == UsuarioId)
+                    .Find(r => r.usuarioId == usuarioId)
                     .SortByDescending(r => r.fechaCreacion)
                     .ToListAsync();
                 await _viaje.CompletarAsync(reservas);
@@ -93,8 +92,8 @@ namespace MoldeMVC_Core.Controllers
                 var seleccion = _viaje.LeerSeleccion();
                 if (vuelos.Count == 0 && seleccion != null)
                 {
-                    vuelos = seleccion.Asignaciones.Select(a => a.vueloId).Distinct().ToList();
-                    pasajeros = seleccion.Asignaciones.Select(a => a.pasajeroId).Distinct().Count();
+                    vuelos = seleccion.VuelosIds;
+                    pasajeros = seleccion.CantidadPasajeros;
                 }
                 if (vuelos.Count == 0 || vuelos.Count > 2 || pasajeros < 1 || pasajeros > 7)
                 {
@@ -112,12 +111,13 @@ namespace MoldeMVC_Core.Controllers
                 }
 
                 // Si la seleccion guardada es de otros vuelos, no se reutiliza
-                if (seleccion != null && !seleccion.Asignaciones.Select(a => a.vueloId).Distinct().SequenceEqual(vuelos))
+                if (seleccion != null && !seleccion.VuelosIds.SequenceEqual(vuelos))
                 {
                     seleccion = null;
                 }
                 ViewData["Pasajeros"] = pasajeros;
-                ViewData["Seleccion"] = seleccion;
+                ViewData["Previa"] = seleccion?.SeleccionPreviaTexto(lista) ?? "";
+                ViewData["SinAsientos"] = Vuelo.FaltanAsientos(lista, pasajeros);
                 return View(lista);
             }
             catch (MongoException ex)
@@ -141,17 +141,7 @@ namespace MoldeMVC_Core.Controllers
                     return RedirectToAction("Index", "Busqueda");
                 }
 
-                var seleccion = new Reserva();
-                foreach (var texto in asientos ?? new List<string>())
-                {
-                    var partes = texto.Split('|');
-                    if (partes.Length == 3 && int.TryParse(partes[0], out var p) && int.TryParse(partes[1], out var t) && int.TryParse(partes[2], out var n)
-                        && p >= 1 && p <= pasajeros && t >= 1 && t <= lista.Count
-                        && !seleccion.Asignaciones.Any(a => a.pasajeroId == p.ToString() && a.vueloId == lista[t - 1]._id))
-                    {
-                        seleccion.Asignaciones.Add(new Asignacion { pasajeroId = p.ToString(), vueloId = lista[t - 1]._id, numeroAsiento = n });
-                    }
-                }
+                var seleccion = Reserva.DesdeAsientos(asientos, lista, pasajeros);
 
                 // Validacion del servidor: asientos existentes, libres y sin repetir
                 var errores = _viaje.ValidarSeleccion(lista, seleccion, pasajeros);
@@ -160,7 +150,8 @@ namespace MoldeMVC_Core.Controllers
                     // Se redibuja el plano con el estado real, conservando el resto de la seleccion
                     foreach (var e in errores) ModelState.AddModelError("", e);
                     ViewData["Pasajeros"] = pasajeros;
-                    ViewData["Seleccion"] = seleccion;
+                    ViewData["Previa"] = seleccion.SeleccionPreviaTexto(lista);
+                    ViewData["SinAsientos"] = Vuelo.FaltanAsientos(lista, pasajeros);
                     return View(lista);
                 }
 
@@ -185,27 +176,43 @@ namespace MoldeMVC_Core.Controllers
         // GET: MiReserva/Pasajeros
         public async Task<IActionResult> Pasajeros()
         {
-            var seleccion = _viaje.LeerSeleccion();
-            if (seleccion == null)
+            try
             {
-                TempData["Error"] = "Seleccione primero los asientos.";
+                var seleccion = _viaje.LeerSeleccion();
+                if (seleccion == null)
+                {
+                    TempData["Error"] = "Seleccione primero los asientos.";
+                    return RedirectToAction("Index", "Busqueda");
+                }
+                var cantidad = seleccion.CantidadPasajeros;
+                var pasajeros = _viaje.LeerPasajeros();
+                if (pasajeros.Count != cantidad)
+                {
+                    pasajeros = Enumerable.Range(1, cantidad).Select(_ => new Pasajero()).ToList();
+                    // El primer pasajero se propone con los datos del titular de la cuenta
+                    pasajeros[0].nombres = User.FindFirstValue(ClaimTypes.GivenName) ?? "";
+                    pasajeros[0].apellidos = User.FindFirstValue(ClaimTypes.Surname) ?? "";
+                    pasajeros[0].correo = (await _userManager.GetUserAsync(User))?.Email;
+                }
+
+                // Vuelos y asientos elegidos (para el resumen lateral)
+                var vuelos = await _viaje.CargarVuelosAsync(seleccion.VuelosIds);
+                if (vuelos.Count == 0)
+                {
+                    return RedirectToAction("Index", "Busqueda");
+                }
+                seleccion.CompletarVuelos(vuelos);
+
+                ViewData["Seleccion"] = seleccion;
+                ViewBag.TiposDocumento = new SelectList(await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad"), "codigo", "descripcion");
+                return View(pasajeros);
+            }
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al cargar el paso de pasajeros.");
+                TempData["Error"] = "No se pudo cargar el formulario de pasajeros. Intente de nuevo.";
                 return RedirectToAction("Index", "Busqueda");
             }
-            var cantidad = seleccion.Asignaciones.Select(a => a.pasajeroId).Distinct().Count();
-            var pasajeros = _viaje.LeerPasajeros();
-            if (pasajeros.Count != cantidad)
-            {
-                pasajeros = Enumerable.Range(1, cantidad).Select(_ => new Pasajero()).ToList();
-                // El primer pasajero se propone con los datos del titular de la cuenta
-                pasajeros[0].nombres = User.FindFirstValue(ClaimTypes.GivenName) ?? "";
-                pasajeros[0].apellidos = User.FindFirstValue(ClaimTypes.Surname) ?? "";
-                pasajeros[0].correo = (await _userManager.GetUserAsync(User))?.Email;
-            }
-            if (!await CargarPasoPasajerosAsync(seleccion))
-            {
-                return RedirectToAction("Index", "Busqueda");
-            }
-            return View(pasajeros);
         }
 
         // POST: MiReserva/Pasajeros  (cada Pasajero se valida con Partial_Pasajero: Data Annotations + IValidatableObject)
@@ -213,57 +220,65 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Pasajeros(List<Pasajero> pasajeros, string? accion)
         {
-            var seleccion = _viaje.LeerSeleccion();
-            if (seleccion == null)
+            try
             {
-                return RedirectToAction("Index", "Busqueda");
+                var seleccion = _viaje.LeerSeleccion();
+                if (seleccion == null)
+                {
+                    return RedirectToAction("Index", "Busqueda");
+                }
+                if (pasajeros.Count != seleccion.CantidadPasajeros)
+                {
+                    return RedirectToAction(nameof(Pasajeros));
+                }
+
+                var tiposValidos = await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad");
+                for (var i = 0; i < pasajeros.Count; i++)
+                {
+                    var tipo = tiposValidos.FirstOrDefault(t => t.codigo == pasajeros[i].tipoDocumento.codigo);
+                    if (tipo == null)
+                    {
+                        ModelState.AddModelError($"[{i}].tipoDocumento.codigo", "Seleccione el tipo de documento.");
+                    }
+                    else
+                    {
+                        pasajeros[i].tipoDocumento.descripcion = tipo.descripcion;
+                    }
+                    // Quita espacios y deja el documento en mayusculas (solo si los campos llegaron)
+                    if (pasajeros[i].numeroDocumento != null && pasajeros[i].nombres != null && pasajeros[i].apellidos != null)
+                    {
+                        pasajeros[i].Normalizar();
+                    }
+                }
+                // No repetir el mismo documento en la misma reserva
+                foreach (var i in Pasajero.DocumentosRepetidos(pasajeros))
+                {
+                    ModelState.AddModelError($"[{i}].numeroDocumento", "Este documento ya está en otro pasajero de la reserva.");
+                }
+
+                // «Regresar a asientos» conserva lo escrito aunque tenga errores
+                _viaje.GuardarPasajeros(pasajeros);
+                if (accion == "regresar")
+                {
+                    return RedirectToAction(nameof(SeleccionAsiento));
+                }
+
+                if (!ModelState.IsValid)
+                {
+                    var vuelos = await _viaje.CargarVuelosAsync(seleccion.VuelosIds);
+                    seleccion.CompletarVuelos(vuelos);
+                    ViewData["Seleccion"] = seleccion;
+                    ViewBag.TiposDocumento = new SelectList(tiposValidos, "codigo", "descripcion");
+                    return View(pasajeros);
+                }
+                return RedirectToAction(nameof(Confirmar));
             }
-            var cantidad = seleccion.Asignaciones.Select(a => a.pasajeroId).Distinct().Count();
-            if (pasajeros.Count != cantidad)
+            catch (MongoException ex)
             {
+                _logger.LogError(ex, "Error al guardar los pasajeros.");
+                TempData["Error"] = "No se pudieron guardar los datos de los pasajeros. Intente de nuevo.";
                 return RedirectToAction(nameof(Pasajeros));
             }
-
-            var tiposValidos = await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad");
-            for (var i = 0; i < pasajeros.Count; i++)
-            {
-                var tipo = tiposValidos.FirstOrDefault(t => t.codigo == pasajeros[i].tipoDocumento.codigo);
-                if (tipo == null)
-                {
-                    ModelState.AddModelError($"[{i}].tipoDocumento.codigo", "Seleccione el tipo de documento.");
-                }
-                else
-                {
-                    pasajeros[i].tipoDocumento.descripcion = tipo.descripcion;
-                }
-                // Quita espacios y deja el documento en mayusculas (solo si los campos llegaron)
-                if (pasajeros[i].numeroDocumento != null && pasajeros[i].nombres != null && pasajeros[i].apellidos != null)
-                {
-                    pasajeros[i].Normalizar();
-                }
-            }
-            // No repetir el mismo documento en la misma reserva
-            foreach (var g in pasajeros.Select((p, i) => (p, i)).GroupBy(x => x.p.tipoDocumento.codigo + x.p.numeroDocumento).Where(g => g.Count() > 1))
-            {
-                foreach (var x in g.Skip(1))
-                {
-                    ModelState.AddModelError($"[{x.i}].numeroDocumento", "Este documento ya está en otro pasajero de la reserva.");
-                }
-            }
-
-            // «Regresar a asientos» conserva lo escrito aunque tenga errores
-            _viaje.GuardarPasajeros(pasajeros);
-            if (accion == "regresar")
-            {
-                return RedirectToAction(nameof(SeleccionAsiento));
-            }
-
-            if (!ModelState.IsValid)
-            {
-                await CargarPasoPasajerosAsync(seleccion);
-                return View(pasajeros);
-            }
-            return RedirectToAction(nameof(Confirmar));
         }
 
         // ======================= CONFIRMAR LA RESERVA (paso 3) =======================
@@ -271,18 +286,31 @@ namespace MoldeMVC_Core.Controllers
         // GET: MiReserva/Confirmar
         public async Task<IActionResult> Confirmar()
         {
-            var seleccion = _viaje.LeerSeleccion();
-            var pasajeros = _viaje.LeerPasajeros();
-            if (seleccion == null || pasajeros.Count == 0)
+            try
             {
-                TempData["Error"] = "No hay una selección en curso. Busque un vuelo.";
+                var seleccion = _viaje.LeerSeleccion();
+                var pasajeros = _viaje.LeerPasajeros();
+                if (seleccion == null || pasajeros.Count == 0)
+                {
+                    TempData["Error"] = "No hay una selección en curso. Busque un vuelo.";
+                    return RedirectToAction("Index", "Busqueda");
+                }
+                var vuelos = await _viaje.CargarVuelosAsync(seleccion.VuelosIds);
+                if (vuelos.Count == 0)
+                {
+                    return RedirectToAction("Index", "Busqueda");
+                }
+                seleccion.CompletarVuelos(vuelos);
+                seleccion.CompletarPasajeros(pasajeros);
+
+                return View(seleccion);
+            }
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al cargar la confirmacion de la reserva.");
+                TempData["Error"] = "No se pudo cargar el resumen de la reserva. Intente de nuevo.";
                 return RedirectToAction("Index", "Busqueda");
             }
-            if (!await CargarPasoPasajerosAsync(seleccion))
-            {
-                return RedirectToAction("Index", "Busqueda");
-            }
-            return View(pasajeros);
         }
 
         // POST: MiReserva/Confirmar   accion = "reservar" o "pagar"
@@ -290,35 +318,46 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Confirmar(bool aceptaCondiciones, string? accion)
         {
-            var seleccion = _viaje.LeerSeleccion();
-            var pasajeros = _viaje.LeerPasajeros();
-            if (seleccion == null || pasajeros.Count == 0)
+            try
             {
-                // Doble envio: la reserva ya se registro y la seleccion se limpio
-                return RedirectToAction(nameof(Index));
-            }
-            if (!aceptaCondiciones)
-            {
-                ModelState.AddModelError("aceptaCondiciones", "Debe aceptar las condiciones de la reserva.");
-                await CargarPasoPasajerosAsync(seleccion);
-                return View(pasajeros);
-            }
+                var seleccion = _viaje.LeerSeleccion();
+                var pasajeros = _viaje.LeerPasajeros();
+                if (seleccion == null || pasajeros.Count == 0)
+                {
+                    // Doble envio: la reserva ya se registro y la seleccion se limpio
+                    return RedirectToAction(nameof(Index));
+                }
+                if (!aceptaCondiciones)
+                {
+                    ModelState.AddModelError("aceptaCondiciones", "Debe aceptar las condiciones de la reserva.");
+                    var vuelos = await _viaje.CargarVuelosAsync(seleccion.VuelosIds);
+                    seleccion.CompletarVuelos(vuelos);
+                    seleccion.CompletarPasajeros(pasajeros);
+                    return View(seleccion);
+                }
 
-            var (reserva, errores) = await _viaje.RegistrarReservaAsync(UsuarioId, seleccion, pasajeros);
-            if (reserva == null)
-            {
-                // Si la revalidacion falla se vuelve al plano indicando el problema
-                TempData["Error"] = string.Join(" ", errores);
-                return errores.Any(e => e.Contains("asiento", StringComparison.OrdinalIgnoreCase) && !e.Contains("ya tiene un asiento"))
-                    ? RedirectToAction(nameof(SeleccionAsiento))
-                    : RedirectToAction(nameof(Pasajeros));
-            }
+                var (reserva, errores) = await _viaje.RegistrarReservaAsync(_userManager.GetUserId(User)!, seleccion, pasajeros);
+                if (reserva == null)
+                {
+                    // Si la revalidacion falla se vuelve al plano indicando el problema
+                    TempData["Error"] = string.Join(" ", errores);
+                    return errores.Any(e => e.Contains("asiento", StringComparison.OrdinalIgnoreCase) && !e.Contains("ya tiene un asiento"))
+                        ? RedirectToAction(nameof(SeleccionAsiento))
+                        : RedirectToAction(nameof(Pasajeros));
+                }
 
-            _viaje.LimpiarSeleccion();
-            TempData["Mensaje"] = "Reserva " + reserva.codigoReserva + " registrada. Estado: Pendiente de pago.";
-            return accion == "pagar"
-                ? RedirectToAction(nameof(Pagar), new { id = reserva._id })
-                : RedirectToAction(nameof(Confirmacion), new { id = reserva._id });
+                _viaje.LimpiarSeleccion();
+                TempData["Mensaje"] = "Reserva " + reserva.codigoReserva + " registrada. Estado: Pendiente de pago.";
+                return accion == "pagar"
+                    ? RedirectToAction(nameof(Pagar), new { id = reserva._id })
+                    : RedirectToAction(nameof(Confirmacion), new { id = reserva._id });
+            }
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al registrar la reserva.");
+                TempData["Error"] = "No se pudo registrar la reserva. Intente de nuevo.";
+                return RedirectToAction(nameof(Confirmar));
+            }
         }
 
         // ======================= PAGO SIMULADO (paso 4) =======================
@@ -328,7 +367,7 @@ namespace MoldeMVC_Core.Controllers
         {
             try
             {
-                var reserva = await _viaje.ReservaDelUsuarioAsync(id, UsuarioId);
+                var reserva = await _viaje.ReservaDelUsuarioAsync(id, _userManager.GetUserId(User)!);
                 if (reserva == null)
                 {
                     return NotFound();
@@ -339,7 +378,11 @@ namespace MoldeMVC_Core.Controllers
                     return RedirectToAction(nameof(Index));
                 }
                 reserva.CompraDatos = await _viaje.ObtenerOCrearCompraAsync(reserva);
-                await CargarListasPagoAsync(null, null);
+
+                ViewData["Metodos"] = await _context.Catalogos.Find(c => c.tipo == "MetodoPago" && c.activo != false).SortBy(c => c.codigo).ToListAsync();
+                ViewData["Marcas"] = await _context.Catalogos.Find(c => c.tipo == "MarcaTarjeta" && c.activa != false).SortBy(c => c.descripcion).ToListAsync();
+                ViewData["MetodoElegido"] = "TARJETA_CREDITO";
+                ViewData["MarcaElegida"] = null;
                 return View(reserva);
             }
             catch (MongoException ex)
@@ -358,7 +401,7 @@ namespace MoldeMVC_Core.Controllers
         {
             try
             {
-                var reserva = await _viaje.ReservaDelUsuarioAsync(id, UsuarioId);
+                var reserva = await _viaje.ReservaDelUsuarioAsync(id, _userManager.GetUserId(User)!);
                 if (reserva == null)
                 {
                     return NotFound();
@@ -386,17 +429,18 @@ namespace MoldeMVC_Core.Controllers
                     var error = Compra.ValidarTarjeta(marca, numeroTarjeta, codigoSeguridad);
                     if (error != null) ModelState.AddModelError(error.StartsWith("El código") ? "codigoSeguridad" : "numeroTarjeta", error);
                 }
-                if (string.IsNullOrWhiteSpace(pago.nombreTitular) || !System.Text.RegularExpressions.Regex.IsMatch(pago.nombreTitular.Trim(), "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{2,100}$"))
-                {
-                    ModelState.AddModelError("nombreTitular", "Escriba el nombre del titular (solo letras, de 2 a 100).");
-                }
+                var errorTitular = Compra.ValidarTitular(pago.nombreTitular);
+                if (errorTitular != null) ModelState.AddModelError("nombreTitular", errorTitular);
                 var errorVencimiento = Compra.ValidarVencimiento(vencimiento, DateTime.Today);
                 if (errorVencimiento != null) ModelState.AddModelError("vencimiento", errorVencimiento);
 
                 if (!ModelState.IsValid)
                 {
                     // Por seguridad, el numero y el codigo se vacian al volver con errores
-                    await CargarListasPagoAsync(pago.metodoPago, pago.marcaTarjeta);
+                    ViewData["Metodos"] = await _context.Catalogos.Find(c => c.tipo == "MetodoPago" && c.activo != false).SortBy(c => c.codigo).ToListAsync();
+                    ViewData["Marcas"] = await _context.Catalogos.Find(c => c.tipo == "MarcaTarjeta" && c.activa != false).SortBy(c => c.descripcion).ToListAsync();
+                    ViewData["MetodoElegido"] = pago.metodoPago ?? "TARJETA_CREDITO";
+                    ViewData["MarcaElegida"] = pago.marcaTarjeta;
                     ViewData["NombreTitular"] = pago.nombreTitular;
                     ViewData["Vencimiento"] = vencimiento;
                     return View(reserva);
@@ -424,13 +468,22 @@ namespace MoldeMVC_Core.Controllers
         // GET: MiReserva/Confirmacion/5
         public async Task<IActionResult> Confirmacion(string id)
         {
-            var reserva = await _viaje.ReservaDelUsuarioAsync(id, UsuarioId);
-            if (reserva == null)
+            try
             {
-                // Identificador ajeno o inexistente: no se revela nada
-                return NotFound();
+                var reserva = await _viaje.ReservaDelUsuarioAsync(id, _userManager.GetUserId(User)!);
+                if (reserva == null)
+                {
+                    // Identificador ajeno o inexistente: no se revela nada
+                    return NotFound();
+                }
+                return View(reserva);
             }
-            return View(reserva);
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al consultar la confirmacion.");
+                TempData["Error"] = "No se pudo consultar la reserva. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // ======================= GESTION Y CANCELACION =======================
@@ -438,13 +491,22 @@ namespace MoldeMVC_Core.Controllers
         // GET: MiReserva/Gestionar/5
         public async Task<IActionResult> Gestionar(string id)
         {
-            var reserva = await _viaje.ReservaDelUsuarioAsync(id, UsuarioId);
-            if (reserva == null)
+            try
             {
-                return NotFound();
+                var reserva = await _viaje.ReservaDelUsuarioAsync(id, _userManager.GetUserId(User)!);
+                if (reserva == null)
+                {
+                    return NotFound();
+                }
+                ViewData["MotivoNoCancelar"] = reserva.MotivoNoCancelar(reserva.VuelosReserva, AerolineaMongoContext.Ahora());
+                return View(reserva);
             }
-            ViewData["MotivoNoCancelar"] = reserva.MotivoNoCancelar(VuelosDe(reserva), AerolineaMongoContext.Ahora());
-            return View(reserva);
+            catch (MongoException ex)
+            {
+                _logger.LogError(ex, "Error al consultar la reserva.");
+                TempData["Error"] = "No se pudo consultar la reserva. Intente de nuevo.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         // POST: MiReserva/Cancelar/5
@@ -454,12 +516,12 @@ namespace MoldeMVC_Core.Controllers
         {
             try
             {
-                var reserva = await _viaje.ReservaDelUsuarioAsync(id, UsuarioId);
+                var reserva = await _viaje.ReservaDelUsuarioAsync(id, _userManager.GetUserId(User)!);
                 if (reserva == null)
                 {
                     return NotFound();
                 }
-                var motivo = reserva.MotivoNoCancelar(VuelosDe(reserva), AerolineaMongoContext.Ahora());
+                var motivo = reserva.MotivoNoCancelar(reserva.VuelosReserva, AerolineaMongoContext.Ahora());
                 var texto = motivoCancelacion?.Trim() ?? "";
                 if (motivo != null)
                 {
@@ -486,40 +548,6 @@ namespace MoldeMVC_Core.Controllers
                 TempData["Error"] = "No se pudo cancelar la reserva. Intente de nuevo.";
             }
             return RedirectToAction(nameof(Gestionar), new { id });
-        }
-
-        // ======================= METODOS DE APOYO =======================
-
-        private static List<Vuelo> VuelosDe(Reserva reserva)
-        {
-            return reserva.Asignaciones.Where(a => a.Vuelo != null).Select(a => a.Vuelo!).GroupBy(v => v._id).Select(g => g.First()).ToList();
-        }
-
-        // Datos de los vuelos y asientos elegidos (para el resumen de los pasos 2 y 3)
-        private async Task<bool> CargarPasoPasajerosAsync(Reserva seleccion)
-        {
-            var vuelos = await _viaje.CargarVuelosAsync(seleccion.Asignaciones.Select(a => a.vueloId).Distinct());
-            if (vuelos.Count == 0)
-            {
-                return false;
-            }
-            foreach (var a in seleccion.Asignaciones)
-            {
-                a.Vuelo = vuelos.FirstOrDefault(v => v._id == a.vueloId);
-                a.importeTramo = a.Vuelo?.Precio ?? 0;
-            }
-            ViewData["Vuelos"] = vuelos;
-            ViewData["Seleccion"] = seleccion;
-            ViewBag.TiposDocumento = new SelectList(await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad"), "codigo", "descripcion");
-            return true;
-        }
-
-        private async Task CargarListasPagoAsync(string? metodo, string? marca)
-        {
-            ViewData["Metodos"] = await _context.Catalogos.Find(c => c.tipo == "MetodoPago" && c.activo != false).SortBy(c => c.codigo).ToListAsync();
-            ViewData["Marcas"] = await _context.Catalogos.Find(c => c.tipo == "MarcaTarjeta" && c.activa != false).SortBy(c => c.descripcion).ToListAsync();
-            ViewData["MetodoElegido"] = metodo ?? "TARJETA_CREDITO";
-            ViewData["MarcaElegida"] = marca;
         }
     }
 }

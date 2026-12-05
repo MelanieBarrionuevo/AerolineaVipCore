@@ -1,39 +1,31 @@
 ﻿@model Microsoft.AspNetCore.Identity.IdentityUser
-@{
-    var rolesExistentes = ViewBag.RolesExistentes as List<string> ?? new List<string>();
-    var rolesUsuario = ViewBag.RolesUsuario as IList<string> ?? new List<string>();
-    var puedeElevados = ViewBag.PuedeAsignarElevados as bool? == true;
-    var desdePanel = ViewData["DesdePanel"] as bool? == true;
-}
+@* Casillas armadas en el controlador con RolesSistema.OpcionesRoles (rol, marcado, bloqueado, id) *@
 
 <form asp-controller="Usuario" asp-action="EditarRoles" method="post">
     <input type="hidden" name="usuarioId" value="@Model.Id" />
-    <input type="hidden" name="desdePanel" value="@(desdePanel ? "true" : "false")" />
+    <input type="hidden" name="desdePanel" value="@ViewData["DesdePanelTexto"]" />
 
     <h6 class="fw-bold mb-3">Roles disponibles:</h6>
     <div class="mb-3">
-        @for (int i = 0; i < rolesExistentes.Count; i++)
+        @foreach (var opcion in (List<(string Rol, bool Marcado, bool Bloqueado, string IdCasilla)>)ViewData["OpcionesRoles"]!)
         {
-            var rol = rolesExistentes[i];
-            var marcado = rolesUsuario.Contains(rol);
-            var bloqueado = !puedeElevados && RolesSistema.Elevados.Contains(rol);
             <div class="form-check mb-2">
-                @if (bloqueado)
+                @if (opcion.Bloqueado)
                 {
                     @* Un checkbox deshabilitado no se envia: si ya lo tiene, se manda en un hidden *@
-                    if (marcado)
+                    if (opcion.Marcado)
                     {
-                        <input type="hidden" name="roles" value="@rol" />
+                        <input type="hidden" name="roles" value="@opcion.Rol" />
                     }
-                    <input class="form-check-input" type="checkbox" checked="@marcado" disabled id="rol_@i" />
+                    <input class="form-check-input" type="checkbox" checked="@opcion.Marcado" disabled id="@opcion.IdCasilla" />
                 }
                 else
                 {
-                    <input class="form-check-input" type="checkbox" name="roles" value="@rol" checked="@marcado" id="rol_@i" />
+                    <input class="form-check-input" type="checkbox" name="roles" value="@opcion.Rol" checked="@opcion.Marcado" id="@opcion.IdCasilla" />
                 }
-                <label class="form-check-label" for="rol_@i">
-                    @rol
-                    @if (bloqueado)
+                <label class="form-check-label" for="@opcion.IdCasilla">
+                    @opcion.Rol
+                    @if (opcion.Bloqueado)
                     {
                         <span class="text-muted small">(solo Superusuario)</span>
                     }
@@ -44,7 +36,7 @@
 
     <div class="d-flex gap-2">
         <button type="submit" class="btn btn-primary px-3">Guardar Cambios</button>
-        @if (desdePanel)
+        @if (ViewData["DesdePanel"] is true)
         {
             <a asp-action="Index" class="btn btn-outline-secondary px-3">Cerrar</a>
         }

@@ -1,15 +1,12 @@
 ﻿@model List<Reserva>
 @{
     ViewData["Title"] = "Comprobantes";
-    var tiene = ViewData["TieneComprobantes"] as bool? == true;
-    var seleccion = ViewData["Seleccion"] as Reserva;
-    var elegido = ViewData["Comprobante"] as ComprobanteCompra;
 }
 
 @* Comprobantes academicos, vista previa y PDF *@
 <h1 class="no-imprimir">Comprobantes</h1>
 
-@if (!tiene)
+@if (ViewData["TieneComprobantes"] is not true)
 {
     <div class="alert alert-info" role="status">Aún no tiene comprobantes.</div>
 }
@@ -53,7 +50,7 @@ else
                     {
                         foreach (var c in r.CompraDatos!.comprobantes)
                         {
-                            <tr class="@(elegido?.numero == c.numero ? "table-active" : "")">
+                            <tr class="@((ViewData["Comprobante"] as ComprobanteCompra)?.numero == c.numero ? "table-active" : "")">
                                 <td>@c.numero</td>
                                 <td>@c.TipoTexto</td>
                                 <td>@c.FechaTexto</td>
@@ -77,11 +74,11 @@ else
     }
 }
 
-@if (seleccion != null && elegido != null)
+@if (ViewData["Seleccion"] != null && ViewData["Comprobante"] != null)
 {
     <section id="vista" aria-label="Vista previa">
         <h2 class="h5 no-imprimir">Vista previa</h2>
-        <partial name="_Vista" model="seleccion" view-data="ViewData" />
+        <partial name="_Vista" model='ViewData["Seleccion"] as Reserva' view-data="ViewData" />
     </section>
 }
 

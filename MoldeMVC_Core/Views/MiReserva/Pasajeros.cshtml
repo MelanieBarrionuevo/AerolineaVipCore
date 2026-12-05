@@ -1,7 +1,6 @@
 ﻿@model List<Pasajero>
 @{
     ViewData["Title"] = "Datos de los pasajeros";
-    var seleccion = ViewData["Seleccion"] as Reserva ?? new Reserva();
 }
 
 @* Datos de cada persona que viaja (validados con Partial_Pasajero) *@
@@ -14,10 +13,9 @@
             <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
             @for (var i = 0; i < Model.Count; i++)
             {
-                var asientos = string.Join(", ", seleccion.Asignaciones.Where(a => a.pasajeroId == (i + 1).ToString()).Select(a => a.AsientoTexto));
                 <fieldset class="card shadow-sm mb-3">
                     <div class="card-body">
-                        <legend class="h5">Pasajero @(i + 1) · Asiento @asientos</legend>
+                        <legend class="h5">Pasajero @(i + 1) · Asiento @((ViewData["Seleccion"] as Reserva)?.AsientosDePasajeroTexto(i + 1))</legend>
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label asp-for="@Model[i].tipoDocumento.codigo" class="form-label"></label>
@@ -65,7 +63,7 @@
         </form>
     </div>
     <div class="col-lg-4">
-        <partial name="_ResumenSeleccion" />
+        <partial name="_ResumenSeleccion" model='ViewData["Seleccion"] as Reserva' />
     </div>
 </div>
 

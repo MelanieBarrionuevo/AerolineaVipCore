@@ -1,9 +1,5 @@
 ﻿@model Itinerario
 
-@{
-    var vuelos = (SelectList)ViewData["Vuelos"]!;
-}
-
 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 <div class="row g-3">
     <div class="col-md-3">
@@ -30,21 +26,20 @@
         <tr><th class="col-orden">Orden</th><th>Vuelo</th><th></th></tr>
     </thead>
     <tbody>
-    @foreach (var t in Model.tramos)
+    @for (var i = 0; i < Model.tramos.Count; i++)
     {
-        var k = Guid.NewGuid().ToString("N");
         <tr>
             <td>
-                <input type="hidden" name="tramos.Index" value="@k" />
-                <input type="hidden" name="tramos[@k].idSql" value="@t.idSql" />
-                <input type="number" name="tramos[@k].orden" value="@t.orden" min="1" max="20" class="form-control form-control-sm" required />
+                <input type="hidden" name="tramos.Index" value="@i" />
+                <input type="hidden" name="tramos[@i].idSql" value="@Model.tramos[i].idSql" />
+                <input type="number" name="tramos[@i].orden" value="@Model.tramos[i].orden" min="1" max="20" class="form-control form-control-sm" required />
             </td>
             <td>
-                <select name="tramos[@k].vueloId" class="form-select form-select-sm" required>
+                <select name="tramos[@i].vueloId" class="form-select form-select-sm" required>
                     <option value="">-- Seleccione --</option>
-                    @foreach (var v in vuelos)
+                    @foreach (var v in (SelectList)ViewData["Vuelos"]!)
                     {
-                        <option value="@v.Value" selected="@(v.Value == t.vueloId)">@v.Text</option>
+                        <option value="@v.Value" selected="@(v.Value == Model.tramos[i].vueloId)">@v.Text</option>
                     }
                 </select>
             </td>
@@ -66,7 +61,7 @@
         <td>
             <select name="tramos[__k__].vueloId" class="form-select form-select-sm" required>
                 <option value="">-- Seleccione --</option>
-                @foreach (var v in vuelos)
+                @foreach (var v in (SelectList)ViewData["Vuelos"]!)
                 {
                     <option value="@v.Value">@v.Text</option>
                 }

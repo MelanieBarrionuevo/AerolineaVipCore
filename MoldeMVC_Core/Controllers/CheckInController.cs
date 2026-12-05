@@ -1,5 +1,4 @@
-﻿using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Driver;
@@ -32,18 +31,28 @@ namespace MoldeMVC_Core.Controllers
         {
             ViewData["CodigoReserva"] = codigoReserva;
             ViewData["Documento"] = documento;
-            ViewData["Modo"] = modo;
+            ViewData["SoloEstado"] = modo == "estado";
+            ViewData["Ahora"] = AerolineaMongoContext.Ahora();
             if (codigoReserva == null && documento == null)
             {
                 return View((Reserva?)null); // paso 1: localizar la reserva
             }
-            if (!ValidarBusqueda(codigoReserva, documento))
+
+            // Validaciones del servidor del paso 1 (reglas en Reserva_Calculos)
+            foreach (var error in Reserva.ValidarBusquedaCheckIn(codigoReserva, documento))
+            {
+                ModelState.AddModelError(error.Key, error.Value);
+            }
+            if (!ModelState.IsValid)
             {
                 return View((Reserva?)null);
             }
+
             try
             {
-                var reserva = await BuscarAsync(codigoReserva!, documento!);
+                // El counter (Asignaciones.Actualizar) busca cualquier reserva; el cliente solo las suyas
+                var esCounter = await _permisos.TienePermisoAsync(User, ModulosSistema.Asignaciones, AccionesPermiso.Actualizar);
+                var reserva = await _viaje.ReservaParaCheckInAsync(codigoReserva!, documento!, _userManager.GetUserId(User)!, esCounter);
                 if (reserva == null)
                 {
                     ViewData["Info"] = "No se encontró una reserva con esos datos.";
@@ -52,7 +61,6 @@ namespace MoldeMVC_Core.Controllers
                 {
                     ViewData["Error"] = "El check-in solo puede completarse para reservas pagadas.";
                 }
-                ViewData["Ahora"] = AerolineaMongoContext.Ahora();
                 return View(reserva);
             }
             catch (MongoException ex)
@@ -68,15 +76,23 @@ namespace MoldeMVC_Core.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Index(string? codigoReserva, string? documento, List<string>? asignaciones)
         {
-            if (!ValidarBusqueda(codigoReserva, documento))
+            foreach (var error in Reserva.ValidarBusquedaCheckIn(codigoReserva, documento))
+            {
+                ModelState.AddModelError(error.Key, error.Value);
+            }
+            if (!ModelState.IsValid)
             {
                 ViewData["CodigoReserva"] = codigoReserva;
                 ViewData["Documento"] = documento;
+                ViewData["SoloEstado"] = false;
+                ViewData["Ahora"] = AerolineaMongoContext.Ahora();
                 return View((Reserva?)null);
             }
+
             try
             {
-                var reserva = await BuscarAsync(codigoReserva!, documento!);
+                var esCounter = await _permisos.TienePermisoAsync(User, ModulosSistema.Asignaciones, AccionesPermiso.Actualizar);
+                var reserva = await _viaje.ReservaParaCheckInAsync(codigoReserva!, documento!, _userManager.GetUserId(User)!, esCounter);
                 if (reserva == null)
                 {
                     TempData["Error"] = "No se encontró una reserva con esos datos.";
@@ -90,8 +106,7 @@ namespace MoldeMVC_Core.Controllers
                     var (registrados, errores) = await _viaje.RegistrarCheckInAsync(reserva, asignaciones);
                     if (registrados.Count > 0)
                     {
-                        TempData["Mensaje"] = string.Join(" ", registrados.Select(a =>
-                            "Check-in completado para " + a.PasajeroTexto + " en " + a.Vuelo?.Codigo + "."));
+                        TempData["Mensaje"] = Asignacion.MensajeCheckIn(registrados);
                     }
                     if (errores.Count > 0)
                     {
@@ -105,28 +120,6 @@ namespace MoldeMVC_Core.Controllers
                 TempData["Error"] = "No se pudo registrar el check-in. Intente de nuevo.";
             }
             return RedirectToAction(nameof(Index), new { codigoReserva = codigoReserva!.Trim().ToUpper(), documento = documento!.Trim() });
-        }
-
-        // ======================= METODOS DE APOYO =======================
-
-        // Validaciones del servidor del paso 1 (las mismas reglas que jQuery)
-        private bool ValidarBusqueda(string? codigoReserva, string? documento)
-        {
-            if (string.IsNullOrWhiteSpace(codigoReserva) || !Regex.IsMatch(codigoReserva.Trim().ToUpper(), "^RV[0-9]{8}$"))
-            {
-                ModelState.AddModelError("codigoReserva", "Use el formato RV seguido de 8 dígitos.");
-            }
-            if (string.IsNullOrWhiteSpace(documento) || documento.Trim().Length < 5 || documento.Trim().Length > 20)
-            {
-                ModelState.AddModelError("documento", "Ingrese el documento del pasajero (5 a 20 caracteres).");
-            }
-            return ModelState.IsValid;
-        }
-
-        private async Task<Reserva?> BuscarAsync(string codigoReserva, string documento)
-        {
-            var esCounter = await _permisos.TienePermisoAsync(User, ModulosSistema.Asignaciones, AccionesPermiso.Actualizar);
-            return await _viaje.ReservaParaCheckInAsync(codigoReserva, documento, _userManager.GetUserId(User)!, esCounter);
         }
     }
 }

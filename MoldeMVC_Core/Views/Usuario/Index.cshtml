@@ -1,9 +1,7 @@
-﻿@model IEnumerable<Microsoft.AspNetCore.Identity.IdentityUser>
+﻿@model List<(Microsoft.AspNetCore.Identity.IdentityUser Usuario, IList<string> Roles, string ClaseFila)>
 
 @{
     ViewData["Title"] = "Gestión de Usuarios y Roles";
-    var rolesPorUsuario = ViewBag.RolesPorUsuario as Dictionary<string, IList<string>> ?? new Dictionary<string, IList<string>>();
-    var seleccionado = ViewBag.Seleccionado as Microsoft.AspNetCore.Identity.IdentityUser;
 }
 
 <div class="container-fluid mt-4">
@@ -11,7 +9,7 @@
 
     <div class="row g-4">
         @* Tabla de usuarios *@
-        <div class="@(seleccionado != null ? "col-lg-8" : "col-12")">
+        <div class="@ViewData["ClaseTabla"]">
             <div class="table-responsive">
                 <table class="table align-middle tabla-oscura">
                     <thead>
@@ -23,17 +21,15 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var item in Model)
+                        @foreach (var fila in Model)
                         {
-                            var roles = rolesPorUsuario.TryGetValue(item.Id, out var r) ? r : new List<string>();
-                            var activo = seleccionado?.Id == item.Id;
-                            <tr class="@(activo ? "table-primary" : "")">
-                                <td>@item.UserName</td>
-                                <td>@item.Email</td>
+                            <tr class="@fila.ClaseFila">
+                                <td>@fila.Usuario.UserName</td>
+                                <td>@fila.Usuario.Email</td>
                                 <td>
-                                    @if (roles.Any())
+                                    @if (fila.Roles.Count > 0)
                                     {
-                                        foreach (var rol in roles)
+                                        foreach (var rol in fila.Roles)
                                         {
                                             <span class="badge bg-primary me-1 badge-rol">@rol</span>
                                         }
@@ -44,7 +40,7 @@
                                     }
                                 </td>
                                 <td class="text-nowrap">
-                                    <a asp-action="Index" asp-route-usuarioId="@item.Id" class="btn btn-warning btn-sm">Gestionar roles</a>
+                                    <a asp-action="Index" asp-route-usuarioId="@fila.Usuario.Id" class="btn btn-warning btn-sm">Gestionar roles</a>
                                 </td>
                             </tr>
                         }
@@ -54,7 +50,7 @@
         </div>
 
         @* Panel lateral: roles del usuario seleccionado *@
-        @if (seleccionado != null)
+        @if (ViewData["Seleccionado"] is Microsoft.AspNetCore.Identity.IdentityUser seleccionado)
         {
             <div class="col-lg-4">
                 <div class="card shadow-sm panel-fijo">
@@ -62,18 +58,15 @@
                         <h5 class="mb-0 fw-bold">Roles de @seleccionado.UserName</h5>
                     </div>
                     <div class="card-body">
-                        <p class="mb-3"><strong>Email:</strong> @(string.IsNullOrEmpty(seleccionado.Email) ? "—" : seleccionado.Email)</p>
+                        <p class="mb-3"><strong>Email:</strong> @ViewData["CorreoSeleccionado"]</p>
                         <hr class="text-muted my-3" />
-                        @{
-                            ViewData["DesdePanel"] = true;
-                        }
                         <partial name="_PanelRoles" model="seleccionado" view-data="ViewData" />
                     </div>
                 </div>
             </div>
         }
     </div>
-    @if (seleccionado == null)
+    @if (ViewData["Seleccionado"] == null)
     {
         <p class="text-muted small">Pulse "Gestionar roles" para abrir el panel de roles del usuario.</p>
     }

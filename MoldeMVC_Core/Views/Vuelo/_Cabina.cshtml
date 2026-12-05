@@ -1,34 +1,29 @@
 ﻿@model List<AsientoVuelo>
-@{
-    // Distribucion del Embraer Phenom 300E: proa a la izquierda,
-    // lado derecho (D) arriba, lado izquierdo (I) abajo, puerta en la fila 1 del lado I.
-    var porCodigo = Model.GroupBy(a => a.Codigo).ToDictionary(g => g.Key, g => g.First());
-    var columnas = new Dictionary<int, string> { [1] = "pos-c2", [2] = "pos-c3", [3] = "pos-c5", [4] = "pos-c6" };
-}
+@* Distribucion del Embraer Phenom 300E: proa a la izquierda,
+   lado derecho (D) arriba, lado izquierdo (I) abajo, puerta en la fila 1 del lado I.
+   Posiciones y busqueda de asientos en Vuelo_Calculos (AsientoVuelo) *@
 
 <div class="cabina-contenedor mb-2">
     <div class="cabina" role="group" aria-label="Plano de asientos del Embraer Phenom 300E">
         <div class="cabina-mando pos-c1">◀ Proa<br />Cabina de mando</div>
 
-        @foreach (var lado in new[] { "D", "I" })
+        @foreach (var lado in AsientoVuelo.Lados)
         {
-            var fila = lado == "D" ? "pos-f1" : "pos-f3";
-            for (var n = 1; n <= 4; n++)
+            foreach (var n in AsientoVuelo.FilasCabina)
             {
-                var codigo = n + lado;
-                if (porCodigo.TryGetValue(codigo, out var asiento))
+                if (AsientoVuelo.Buscar(Model, n, lado) is AsientoVuelo asiento)
                 {
-                    <div class="cabina-asiento @asiento.ClaseEstado @columnas[n] @fila" title="@asiento.Ubicacion">
+                    <div class="cabina-asiento @asiento.ClaseEstado @AsientoVuelo.ClaseColumna(n) @AsientoVuelo.ClaseFila(lado)" title="@asiento.Ubicacion">
                         <strong>@asiento.Codigo</strong>
                         <span>@asiento.EstadoTexto</span>
                     </div>
                 }
-                else if (codigo == "1I")
+                else if (AsientoVuelo.EsPuerta(n, lado))
                 {
-                    <div class="cabina-puerta @columnas[n] @fila">Puerta de acceso</div>
+                    <div class="cabina-puerta @AsientoVuelo.ClaseColumna(n) @AsientoVuelo.ClaseFila(lado)">Puerta de acceso</div>
                 }
             }
-            <div class="cabina-mesa pos-c4 @fila">Mesa</div>
+            <div class="cabina-mesa pos-c4 @AsientoVuelo.ClaseFila(lado)">Mesa</div>
         }
 
         <div class="cabina-pasillo pos-f2">PASILLO</div>

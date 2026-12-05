@@ -1,0 +1,151 @@
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+@* Dashboard de indicadores operacionales (MOD-12): solo muestra los datos que calcula el controlador *@
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="mb-0">Dashboard</h1>
+        <p class="text-muted small mb-0">Datos actuales del sistema · corte: @ViewData["Corte"]</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Dashboard" class="btn btn-primary">Actualizar</a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Volver al panel</a>
+    </div>
+</div>
+
+@if (ViewData["Vuelos"] is List<Vuelo> vuelos
+     && ViewData["Compras"] is List<Compra> compras
+     && ViewData["Aeronaves"] is List<Aeronave> aeronaves)
+{
+    @* Indicadores principales *@
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <section class="card h-100 shadow-sm" aria-labelledby="ind-ocupacion">
+                <div class="card-body">
+                    <h2 id="ind-ocupacion" class="h6 text-muted">Ocupación próximos @ViewData["Dias"] días</h2>
+                    <p class="display-6 mb-0">@ViewData["OcupacionTotal"] %</p>
+                    <p class="small text-muted mb-0">@vuelos.Count vuelos programados</p>
+                </div>
+            </section>
+        </div>
+        <div class="col-6 col-lg-3">
+            <section class="card h-100 shadow-sm" aria-labelledby="ind-reservas">
+                <div class="card-body">
+                    <h2 id="ind-reservas" class="h6 text-muted">Reservas activas</h2>
+                    <p class="display-6 mb-0">@ViewData["ReservasConfirmadas"]</p>
+                    <p class="small text-muted mb-0">confirmadas · @ViewData["ReservasPendientes"] pendientes de pago</p>
+                </div>
+            </section>
+        </div>
+        <div class="col-6 col-lg-3">
+            <section class="card h-100 shadow-sm" aria-labelledby="ind-ventas">
+                <div class="card-body">
+                    <h2 id="ind-ventas" class="h6 text-muted">Pagado últimos 30 días</h2>
+                    <p class="display-6 mb-0 fs-3">@ViewData["TotalPagado"]</p>
+                    <p class="small text-muted mb-0">pagos simulados aprobados</p>
+                </div>
+            </section>
+        </div>
+        <div class="col-6 col-lg-3">
+            <section class="card h-100 shadow-sm" aria-labelledby="ind-flota">
+                <div class="card-body">
+                    <h2 id="ind-flota" class="h6 text-muted">Flota disponible</h2>
+                    <p class="display-6 mb-0">@ViewData["AeronavesDisponibles"] / @aeronaves.Count</p>
+                    <p class="small text-muted mb-0">aeronaves en estado DISPONIBLE</p>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    @* Ocupacion de vuelos *@
+    <section class="mb-4" aria-labelledby="tit-vuelos">
+        <h2 id="tit-vuelos" class="h4">Ocupación de vuelos</h2>
+        @if (vuelos.Count == 0)
+        {
+            <div class="alert alert-info" role="status">No hay vuelos programados en los próximos @ViewData["Dias"] días.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle bg-white">
+                    <thead>
+                        <tr><th>Vuelo</th><th>Fecha</th><th>Ruta</th><th>Aeronave</th><th class="text-end">Ocupados</th><th style="min-width: 140px">Ocupación</th><th>Estado</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in vuelos)
+                        {
+                            <tr>
+                                <td><a asp-controller="Vuelo" asp-action="Details" asp-route-id="@v._id">@v.Codigo</a></td>
+                                <td>@v.FechaTexto @Vuelo.Hora(v.frecuencia.horaSalida)</td>
+                                <td>@v.RutaTexto</td>
+                                <td>@(v.aeronave?.matricula ?? "—")</td>
+                                <td class="text-end">@v.AsientosOcupados / @(v.Capacidad?.ToString() ?? "—")</td>
+                                <td>
+                                    <div class="progress" role="progressbar" aria-label="Ocupación del vuelo @v.Codigo" aria-valuenow="@v.PorcentajeOcupacion" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar" style="width: @v.PorcentajeOcupacion%">@v.PorcentajeOcupacion %</div>
+                                    </div>
+                                </td>
+                                <td><span class="badge @Catalogo.ClaseEstado(v.estado)">@v.estado</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <div class="row g-4">
+        @* Compras recientes *@
+        <section class="col-lg-7" aria-labelledby="tit-compras">
+            <h2 id="tit-compras" class="h4">Compras recientes</h2>
+            @if (compras.Count == 0)
+            {
+                <div class="alert alert-info" role="status">Todavía no hay compras registradas.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle bg-white">
+                        <thead>
+                            <tr><th>Fecha</th><th>Reserva</th><th class="text-end">Importe</th><th>Estado</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in compras)
+                            {
+                                <tr>
+                                    <td>@c.FechaTexto</td>
+                                    <td>@c.ReservaTexto</td>
+                                    <td class="text-end">@c.ImporteTexto</td>
+                                    <td><span class="badge @Catalogo.ClaseEstado(c.estado)">@c.estado</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        @* Estado de la flota *@
+        <section class="col-lg-5" aria-labelledby="tit-flota">
+            <h2 id="tit-flota" class="h4">Estado de la flota</h2>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle bg-white">
+                    <thead>
+                        <tr><th>Matrícula</th><th>Modelo</th><th>Estado</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in aeronaves)
+                        {
+                            <tr>
+                                <td>@a.matricula</td>
+                                <td>@a.ModeloTexto</td>
+                                <td><span class="badge @Catalogo.ClaseEstado(a.estado)">@a.estado</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+}

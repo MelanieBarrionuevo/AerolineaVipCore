@@ -80,11 +80,14 @@
                                 </li>
                             }
 
-                            @* Panel de accesos para los roles administrativos *@
+                            @* Panel de accesos y dashboard para los roles administrativos *@
                             @if (User.IsInRole(RolesSistema.Superusuario) || User.IsInRole(RolesSistema.Administrador))
                             {
                                 <li class="nav-item">
                                     <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Index">Panel</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Dashboard">Dashboard</a>
                                 </li>
                             }
                             @* Menu «Mi cuenta»: reservas, check-in y comprobantes *@

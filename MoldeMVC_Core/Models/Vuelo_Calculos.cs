@@ -133,6 +133,12 @@ namespace MoldeMVC_Core.Models
             }
         }
 
+        // Un vuelo cancelado, completado o de una fecha pasada ya no admite reservas
+        public bool AdmiteReservas(DateTime hoy)
+        {
+            return estado != "CANCELADO" && estado != "COMPLETADO" && fechaOperacion.Date >= hoy.Date;
+        }
+
         // Indica si algun vuelo no tiene asientos para todos los pasajeros
         public static bool FaltanAsientos(List<Vuelo> vuelos, int pasajeros)
         {

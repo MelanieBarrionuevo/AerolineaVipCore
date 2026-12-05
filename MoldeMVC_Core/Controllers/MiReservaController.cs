@@ -72,7 +72,6 @@ namespace MoldeMVC_Core.Controllers
 
             var paginas = Math.Max(1, (int)Math.Ceiling(reservas.Count / (double)porPagina));
             pagina = Math.Clamp(pagina, 1, paginas);
-            ViewData["Title"] = "Mis reservas";
             ViewData["Pagina"] = pagina;
             ViewData["Paginas"] = paginas;
             ViewData["Desde"] = desde?.ToString("yyyy-MM-dd");
@@ -116,7 +115,6 @@ namespace MoldeMVC_Core.Controllers
                 {
                     seleccion = null;
                 }
-                ViewData["Title"] = "Selección de asientos";
                 ViewData["Pasajeros"] = pasajeros;
                 ViewData["Previa"] = seleccion?.SeleccionPreviaTexto(lista) ?? "";
                 ViewData["SinAsientos"] = Vuelo.FaltanAsientos(lista, pasajeros);
@@ -151,7 +149,6 @@ namespace MoldeMVC_Core.Controllers
                 {
                     // Se redibuja el plano con el estado real, conservando el resto de la seleccion
                     foreach (var e in errores) ModelState.AddModelError("", e);
-                    ViewData["Title"] = "Selección de asientos";
                     ViewData["Pasajeros"] = pasajeros;
                     ViewData["Previa"] = seleccion.SeleccionPreviaTexto(lista);
                     ViewData["SinAsientos"] = Vuelo.FaltanAsientos(lista, pasajeros);
@@ -206,7 +203,6 @@ namespace MoldeMVC_Core.Controllers
                 }
                 seleccion.CompletarVuelos(vuelos);
 
-                ViewData["Title"] = "Datos de los pasajeros";
                 ViewData["Seleccion"] = seleccion;
                 ViewBag.TiposDocumento = new SelectList(await _context.ObtenerCatalogoAsync("TipoDocumentoIdentidad"), "codigo", "descripcion");
                 return View(pasajeros);
@@ -271,7 +267,6 @@ namespace MoldeMVC_Core.Controllers
                 {
                     var vuelos = await _viaje.CargarVuelosAsync(seleccion.VuelosIds);
                     seleccion.CompletarVuelos(vuelos);
-                    ViewData["Title"] = "Datos de los pasajeros";
                     ViewData["Seleccion"] = seleccion;
                     ViewBag.TiposDocumento = new SelectList(tiposValidos, "codigo", "descripcion");
                     return View(pasajeros);
@@ -308,7 +303,6 @@ namespace MoldeMVC_Core.Controllers
                 seleccion.CompletarVuelos(vuelos);
                 seleccion.CompletarPasajeros(pasajeros);
 
-                ViewData["Title"] = "Confirmar reserva";
                 return View(seleccion);
             }
             catch (MongoException ex)
@@ -339,7 +333,6 @@ namespace MoldeMVC_Core.Controllers
                     var vuelos = await _viaje.CargarVuelosAsync(seleccion.VuelosIds);
                     seleccion.CompletarVuelos(vuelos);
                     seleccion.CompletarPasajeros(pasajeros);
-                    ViewData["Title"] = "Confirmar reserva";
                     return View(seleccion);
                 }
 
@@ -386,7 +379,6 @@ namespace MoldeMVC_Core.Controllers
                 }
                 reserva.CompraDatos = await _viaje.ObtenerOCrearCompraAsync(reserva);
 
-                ViewData["Title"] = "Pago";
                 ViewData["Metodos"] = await _context.Catalogos.Find(c => c.tipo == "MetodoPago" && c.activo != false).SortBy(c => c.codigo).ToListAsync();
                 ViewData["Marcas"] = await _context.Catalogos.Find(c => c.tipo == "MarcaTarjeta" && c.activa != false).SortBy(c => c.descripcion).ToListAsync();
                 ViewData["MetodoElegido"] = "TARJETA_CREDITO";
@@ -445,7 +437,6 @@ namespace MoldeMVC_Core.Controllers
                 if (!ModelState.IsValid)
                 {
                     // Por seguridad, el numero y el codigo se vacian al volver con errores
-                    ViewData["Title"] = "Pago";
                     ViewData["Metodos"] = await _context.Catalogos.Find(c => c.tipo == "MetodoPago" && c.activo != false).SortBy(c => c.codigo).ToListAsync();
                     ViewData["Marcas"] = await _context.Catalogos.Find(c => c.tipo == "MarcaTarjeta" && c.activa != false).SortBy(c => c.descripcion).ToListAsync();
                     ViewData["MetodoElegido"] = pago.metodoPago ?? "TARJETA_CREDITO";
@@ -485,7 +476,6 @@ namespace MoldeMVC_Core.Controllers
                     // Identificador ajeno o inexistente: no se revela nada
                     return NotFound();
                 }
-                ViewData["Title"] = "Confirmación";
                 return View(reserva);
             }
             catch (MongoException ex)
@@ -508,7 +498,6 @@ namespace MoldeMVC_Core.Controllers
                 {
                     return NotFound();
                 }
-                ViewData["Title"] = "Reserva " + reserva.codigoReserva;
                 ViewData["MotivoNoCancelar"] = reserva.MotivoNoCancelar(reserva.VuelosReserva, AerolineaMongoContext.Ahora());
                 return View(reserva);
             }

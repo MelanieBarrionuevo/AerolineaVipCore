@@ -1,4 +1,6 @@
 ﻿using System.Globalization;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace MoldeMVC_Core.Models
@@ -117,6 +119,42 @@ namespace MoldeMVC_Core.Models
             if (motivo.Contains("cerrado")) return "Cerrado";
             if (motivo.Contains("pagadas")) return "Reserva sin pagar";
             return "No admite check-in";
+        }
+
+        // Asignacion que aun no se guarda (formulario de creacion)
+        [BsonIgnore]
+        public bool EsNuevo => string.IsNullOrEmpty(_id);
+
+        // Un texto vacio no se puede convertir a ObjectId: se usa uno que no existe
+        public static string ObjectIdSeguro(string? id)
+        {
+            return ObjectId.TryParse(id, out _) ? id! : ObjectId.Empty.ToString();
+        }
+
+        // Cambio de estado permitido: un asiento cancelado o liberado no se reactiva
+        // y uno confirmado no vuelve a pendiente
+        public static string? MotivoNoCambiarEstado(string estadoOriginal, string estadoNuevo, List<string> estadosQueOcupan)
+        {
+            if (!estadosQueOcupan.Contains(estadoOriginal) && estadoNuevo != estadoOriginal)
+            {
+                return "Un asiento cancelado o liberado no se reactiva: agregue el pasajero de nuevo.";
+            }
+            if (estadoOriginal == "CONFIRMADA" && estadoNuevo == "PENDIENTE")
+            {
+                return "Un asiento confirmado no vuelve a pendiente.";
+            }
+            return null;
+        }
+
+        // Opciones del select de asientos: "numero · codigo (libre)" y deshabilitados los ocupados
+        public static List<SelectListItem> OpcionesAsientos(Aeronave? aeronave, HashSet<int> ocupados, int seleccionado)
+        {
+            return (aeronave?.asientos ?? new List<AsientoAeronave>())
+                .OrderBy(a => a.numeroAsiento)
+                .Select(a => new SelectListItem(
+                    a.numeroAsiento + " · " + a.codigo + (ocupados.Contains(a.numeroAsiento) ? " (ocupado)" : " (libre)"),
+                    a.numeroAsiento.ToString(), a.numeroAsiento == seleccionado, ocupados.Contains(a.numeroAsiento)))
+                .ToList();
         }
 
         // Pone en cada asignacion los datos de su reserva, pasajero y vuelo

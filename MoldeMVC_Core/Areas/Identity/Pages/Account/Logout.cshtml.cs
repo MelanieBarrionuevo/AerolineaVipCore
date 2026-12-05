@@ -29,7 +29,9 @@ namespace MoldeMVC_Core.Areas.Identity.Pages.Account
             _logger.LogInformation("User logged out.");
 
             // Remover los datos de sesion del usuario
-            HttpContext.Session.Remove("User");
+            HttpContext.Session.Remove("UserId");
+            HttpContext.Session.Remove("UserName");
+            HttpContext.Session.Remove("UserEmail");
 
 
             if (returnUrl != null)

@@ -61,6 +61,6 @@ Las **pruebas de integración** (`PruebasIntegracion.cs`) levantan la aplicació
 
 ## Notas
 
-1. **CP-013:** la prueba verifica la regla de la aplicación: el asiento se vuelve a validar antes de guardar, y el segundo pedido se rechaza. La garantía ante dos pedidos exactamente simultáneos depende de que el script `Init_MongoDB_AerolineaVIP.js` cree el índice único `{ vueloId, numeroAsiento }` en MongoDB. Cuando MongoDB rechaza la clave duplicada, la aplicación muestra un mensaje amable (`AerolineaMongoContext.MensajeError`).
+1. **CP-013 — hallazgo:** la prueba xUnit verifica la regla de la aplicación: el asiento se vuelve a validar antes de guardar, y el segundo pedido se rechaza. Pero al revisar la colección `asignaciones` de MongoDB solo existen estos índices: `_id`, `idSql` (único), `vueloId`, `pasajeroId` y `reservaId`. **No existe el índice único `{ vueloId, numeroAsiento }`** que propone el enunciado (11.3.6 y 11.3.8). Por eso, si dos pedidos del mismo asiento llegan exactamente al mismo instante, la base de datos no impide que se guarden los dos. El resultado de la prueba manual con dos navegadores se registra en el informe. Según la Fase 5, este hallazgo se documenta y no se corrige en esta entrega.
 2. **CP-031:** restaurar un respaldo no se puede probar con xUnit. Se verifica a mano con `mongodump` / `mongorestore` y un respaldo de SQL Server, y se adjunta la evidencia en el informe.
 3. Según las instrucciones de la Fase 5, los errores encontrados se documentan aquí y no se corrigen en esta entrega.

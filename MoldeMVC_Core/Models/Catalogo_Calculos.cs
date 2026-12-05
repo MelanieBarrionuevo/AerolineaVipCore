@@ -40,6 +40,13 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string Texto => codigo + " - " + descripcion;
 
+        // Valor que aun no se guarda (formulario de creacion)
+        [BsonIgnore]
+        public bool EsNuevo => string.IsNullOrEmpty(_id);
+
+        // Colores de asiento que puede tener un estado de asignacion
+        public static readonly string[] EstadosVisuales = { "DISPONIBLE", "RESERVADO", "OCUPADO" };
+
         // Descripcion sin la nota «(simulación académica)» (botones del pago)
         [BsonIgnore]
         public string DescripcionCorta => (descripcion ?? "").Replace(" (simulación académica)", "");

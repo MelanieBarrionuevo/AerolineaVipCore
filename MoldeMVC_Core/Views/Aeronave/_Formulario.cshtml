@@ -53,7 +53,7 @@
     </tbody>
 </table>
 </div>
-@if (!string.IsNullOrEmpty(Model._id))
+@if (!Model.EsNueva)
 {
     <p class="text-muted small">Al guardar se actualizan también los datos de la aeronave copiados en sus vuelos.</p>
 }

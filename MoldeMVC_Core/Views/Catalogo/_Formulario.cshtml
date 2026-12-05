@@ -1,1 +1,86 @@
-﻿ data-enviar-al-cambiar
+﻿@model Catalogo
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<div class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="tipo" class="form-label"></label>
+        @if (Model.EsNuevo)
+        {
+            <select asp-for="tipo" asp-items="ViewBag.Tipos" class="form-select">
+                <option value="">-- Seleccione --</option>
+            </select>
+        }
+        else
+        {
+            <input asp-for="tipo" class="form-control" readonly />
+        }
+        <span asp-validation-for="tipo" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="codigo" class="form-label"></label>
+        <input asp-for="codigo" class="form-control text-uppercase" readonly="@(!Model.EsNuevo)" />
+        <span asp-validation-for="codigo" class="text-danger"></span>
+        @if (!Model.EsNuevo)
+        {
+            <div class="form-text">El código no cambia: otros registros lo usan.</div>
+        }
+    </div>
+    <div class="col-md-5">
+        <label asp-for="descripcion" class="form-label"></label>
+        <input asp-for="descripcion" class="form-control" />
+        <span asp-validation-for="descripcion" class="text-danger"></span>
+    </div>
+</div>
+
+<h6 class="mt-4 text-muted">Campos que usan solo algunos tipos</h6>
+<div class="row g-3">
+    <div class="col-md-3">
+        <label asp-for="ocupaInventario" class="form-label"></label>
+        <select asp-for="ocupaInventario" class="form-select">
+            <option value="">--</option>
+            <option value="True">Sí</option>
+            <option value="False">No</option>
+        </select>
+        <span asp-validation-for="ocupaInventario" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="estadoVisual" class="form-label"></label>
+        <select asp-for="estadoVisual" asp-items="ViewBag.EstadosVisuales" class="form-select">
+            <option value="">--</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="activo" class="form-label"></label>
+        <select asp-for="activo" class="form-select">
+            <option value="">--</option>
+            <option value="True">Sí</option>
+            <option value="False">No</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="activa" class="form-label"></label>
+        <select asp-for="activa" class="form-select">
+            <option value="">--</option>
+            <option value="True">Sí</option>
+            <option value="False">No</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="longitudNumero" class="form-label"></label>
+        <input asp-for="longitudNumero" class="form-control" />
+        <span asp-validation-for="longitudNumero" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="longitudCodigoSeguridad" class="form-label"></label>
+        <input asp-for="longitudCodigoSeguridad" class="form-control" />
+        <span asp-validation-for="longitudCodigoSeguridad" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="prefijosReferencia" class="form-label"></label>
+        <input asp-for="prefijosReferencia" class="form-control" />
+    </div>
+    <div class="col-md-3">
+        <label asp-for="rutaLogo" class="form-label"></label>
+        <input asp-for="rutaLogo" class="form-control" placeholder="~/img/tarjetas/visa.svg" />
+    </div>
+</div>

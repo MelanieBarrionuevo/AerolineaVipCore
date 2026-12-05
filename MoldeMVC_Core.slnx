@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Pruebas/">
+    <File Path="Pruebas/MatrizCasosPrueba.md" />
+    <Project Path="Pruebas/AerolineaVip.Pruebas/AerolineaVip.Pruebas.csproj" />
+  </Folder>
   <Project Path="MoldeMVC_Core/MoldeMVC_Core.csproj" />
-  <Project Path="Pruebas/AerolineaVip.Pruebas/AerolineaVip.Pruebas.csproj" />
 </Solution>

@@ -1,12 +1,4 @@
 ﻿@model Reserva
-@{
-    ViewData["Title"] = "Pago";
-    var metodos = ViewData["Metodos"] as List<Catalogo> ?? new List<Catalogo>();
-    var marcas = ViewData["Marcas"] as List<Catalogo> ?? new List<Catalogo>();
-    var metodoElegido = ViewData["MetodoElegido"] as string;
-    var marcaElegida = ViewData["MarcaElegida"] as string;
-    var vuelos = Model.VuelosReserva;
-}
 
 @* Proceso de compra y pago SIMULADO *@
 <partial name="_Pasos" model="4" />
@@ -21,12 +13,12 @@
 
             <fieldset class="mb-3">
                 <legend class="form-label fs-6">Método de pago <span class="obligatorio">*</span></legend>
-                @foreach (var m in metodos)
+                @foreach (var m in (List<Catalogo>)ViewData["Metodos"]!)
                 {
                     <div class="form-check form-check-inline">
                         <input class="form-check-input" type="radio" name="metodoPago" id="metodo-@m.codigo" value="@m.codigo"
-                               checked="@(m.codigo == metodoElegido)" data-texto="@m.descripcion" />
-                        <label class="form-check-label" for="metodo-@m.codigo">@m.descripcion.Replace(" (simulación académica)", "")</label>
+                               checked="@(m.codigo == (string?)ViewData["MetodoElegido"])" data-texto="@m.descripcion" />
+                        <label class="form-check-label" for="metodo-@m.codigo">@m.DescripcionCorta</label>
                     </div>
                 }
                 @Html.ValidationMessage("metodoPago", new { @class = "text-danger d-block" })
@@ -35,10 +27,10 @@
             <fieldset class="mb-3">
                 <legend class="form-label fs-6">Marca de la tarjeta <span class="obligatorio">*</span></legend>
                 <div class="d-flex flex-wrap gap-2 marcas-tarjeta">
-                    @foreach (var m in marcas)
+                    @foreach (var m in (List<Catalogo>)ViewData["Marcas"]!)
                     {
                         <input type="radio" class="btn-check" name="marcaTarjeta" id="marca-@m.codigo" value="@m.codigo" autocomplete="off"
-                               checked="@(m.codigo == marcaElegida)" data-longitud="@m.longitudNumero" data-codigo="@m.longitudCodigoSeguridad"
+                               checked="@(m.codigo == (string?)ViewData["MarcaElegida"])" data-longitud="@m.longitudNumero" data-codigo="@m.longitudCodigoSeguridad"
                                data-prefijos="@m.prefijosReferencia" data-texto="@m.descripcion" />
                         <label class="btn btn-outline-primary marca-tarjeta" for="marca-@m.codigo">@m.descripcion</label>
                     }
@@ -104,9 +96,9 @@
                                 <dt class="col-5">Fecha del viaje</dt>
                                 <dd class="col-7">@Model.FechaViajeTexto</dd>
                                 <dt class="col-5">Horario</dt>
-                                <dd class="col-7">@(vuelos.Count == 0 ? "" : Vuelo.Hora(vuelos.First().frecuencia.horaSalida) + " – " + Vuelo.Hora(vuelos.Last().frecuencia.horaLlegada)) (@vuelos.Count @(vuelos.Count == 1 ? "tramo" : "tramos"))</dd>
+                                <dd class="col-7">@Model.HorarioViajeTexto</dd>
                                 <dt class="col-5">Pasajeros</dt>
-                                <dd class="col-7">@string.Join(", ", Model.Asignaciones.Select(a => a.PasajeroTexto).Distinct())</dd>
+                                <dd class="col-7">@Model.PasajerosTexto</dd>
                                 <dt class="col-5">Asientos</dt>
                                 <dd class="col-7">@Model.AsientosTexto</dd>
                                 <dt class="col-5">Método</dt>

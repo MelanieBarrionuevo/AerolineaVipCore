@@ -40,6 +40,10 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public string Texto => codigo + " - " + descripcion;
 
+        // Descripcion sin la nota «(simulación académica)» (botones del pago)
+        [BsonIgnore]
+        public string DescripcionCorta => (descripcion ?? "").Replace(" (simulación académica)", "");
+
         // Deja solo los campos que usa cada tipo y el codigo en mayusculas
         public void Normalizar()
         {

@@ -133,6 +133,12 @@ namespace MoldeMVC_Core.Models
             }
         }
 
+        // Indica si algun vuelo no tiene asientos para todos los pasajeros
+        public static bool FaltanAsientos(List<Vuelo> vuelos, int pasajeros)
+        {
+            return vuelos.Any(v => (v.AsientosDisponibles ?? 0) < pasajeros);
+        }
+
         // Arma el listado de asientos de la aeronave marcando los ocupados
         // (PENDIENTE = reservado en morado, CONFIRMADA = ocupado en rojo)
         public void CalcularAsientos(Aeronave? aeronaveCompleta, IEnumerable<Asignacion> asignacionesQueOcupan)
@@ -169,5 +175,22 @@ namespace MoldeMVC_Core.Models
         public string EstadoTexto => Estado == "OCUPADO" ? "Ocupado" : Estado == "RESERVADO" ? "Reservado" : "Disponible";
         // Colores de los asientos: verde disponible, morado reservado, rojo ocupado (aerolinea.css)
         public string ClaseEstado => Estado == "OCUPADO" ? "asiento-ocupado" : Estado == "RESERVADO" ? "asiento-reservado" : "asiento-disponible";
+
+        // Asientos por su codigo (1D, 2I...) para dibujar el plano
+        public static Dictionary<string, AsientoVuelo> PorCodigo(List<AsientoVuelo> asientos)
+        {
+            return asientos.GroupBy(a => a.Codigo).ToDictionary(g => g.Key, g => g.First());
+        }
+
+        // Posicion en la grilla del plano: columna segun la fila del asiento (1 a 4) y fila segun el lado (D o I)
+        public static string ClaseColumna(int n)
+        {
+            return n switch { 1 => "pos-c2", 2 => "pos-c3", 3 => "pos-c5", _ => "pos-c6" };
+        }
+
+        public static string ClaseFila(string lado)
+        {
+            return lado == "D" ? "pos-f1" : "pos-f3";
+        }
     }
 }

@@ -29,6 +29,20 @@ namespace MoldeMVC_Core.Models
         [BsonIgnore]
         public PagoCompra? UltimoPago => pagos.OrderBy(p => p.fechaPago).LastOrDefault();
 
+        // Comprobante de confirmacion emitido (si existe)
+        [BsonIgnore]
+        public ComprobanteCompra? ConfirmacionEmitida => comprobantes.FirstOrDefault(c => c.tipo == "CONFIRMACION" && c.estado == "EMITIDO");
+
+        // Nombre del titular de la tarjeta: solo letras y espacios, de 2 a 100
+        public static string? ValidarTitular(string? nombre)
+        {
+            if (string.IsNullOrWhiteSpace(nombre) || !System.Text.RegularExpressions.Regex.IsMatch(nombre.Trim(), "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{2,100}$"))
+            {
+                return "Escriba el nombre del titular (solo letras, de 2 a 100).";
+            }
+            return null;
+        }
+
         // Pago simulado (decision del grupo, documentada): una tarjeta que termina en 0000 se rechaza;
         // cualquier otra tarjeta valida se aprueba. No se consulta ningun banco.
         public static string ResultadoSimulado(string numero)
@@ -156,6 +170,16 @@ namespace MoldeMVC_Core.Models
             }
             return false;
         }
+    }
+
+    // ======================================================================
+    // Pago embebido: CALCULOS para mostrarlo
+    // ======================================================================
+    public partial class PagoCompra
+    {
+        // "tarjeta credito · VISA **** 1111"
+        [BsonIgnore]
+        public string MetodoTexto => metodoPago.Replace("_", " ").ToLower() + " · " + marcaTarjeta + " **** " + ultimosCuatroDigitos;
     }
 
     // ======================================================================

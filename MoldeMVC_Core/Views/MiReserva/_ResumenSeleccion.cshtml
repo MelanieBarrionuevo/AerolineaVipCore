@@ -1,22 +1,19 @@
-﻿@* Resumen lateral del viaje elegido *@
-@{
-    var vuelos = ViewData["Vuelos"] as List<Vuelo> ?? new List<Vuelo>();
-    var seleccion = ViewData["Seleccion"] as Reserva ?? new Reserva();
-}
+﻿@model Reserva
+@* Resumen lateral del viaje elegido (la seleccion en curso, con sus vuelos) *@
 <aside class="card shadow-sm" aria-labelledby="tituloResumen">
     <div class="card-body">
         <h2 id="tituloResumen" class="h6">Resumen</h2>
         <dl class="row small mb-0">
             <dt class="col-5">Ruta</dt>
-            <dd class="col-7">@(vuelos.Count == 0 ? "—" : vuelos.First().ruta.origen.localidad + " → " + vuelos.Last().ruta.destino.localidad)</dd>
+            <dd class="col-7">@Model.RutaViajeTexto</dd>
             <dt class="col-5">Fecha</dt>
-            <dd class="col-7">@(vuelos.FirstOrDefault()?.FechaTexto)</dd>
+            <dd class="col-7">@Model.FechaViajeTexto</dd>
             <dt class="col-5">Tramos</dt>
-            <dd class="col-7">@vuelos.Count</dd>
+            <dd class="col-7">@Model.VuelosReserva.Count</dd>
             <dt class="col-5">Asientos</dt>
-            <dd class="col-7">@seleccion.AsientosTexto</dd>
+            <dd class="col-7">@Model.AsientosTexto</dd>
             <dt class="col-5">Total estimado</dt>
-            <dd class="col-7">@seleccion.TotalTexto</dd>
+            <dd class="col-7">@Model.TotalTexto</dd>
         </dl>
     </div>
 </aside>

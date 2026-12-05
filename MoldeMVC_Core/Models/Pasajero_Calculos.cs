@@ -65,6 +65,17 @@ namespace MoldeMVC_Core.Models
             return edad;
         }
 
+        // Posiciones de los pasajeros que repiten el documento de otro de la misma reserva
+        // (el primero se acepta; los siguientes se marcan)
+        public static List<int> DocumentosRepetidos(List<Pasajero> pasajeros)
+        {
+            return pasajeros.Select((p, i) => (p, i))
+                .GroupBy(x => x.p.tipoDocumento.codigo + x.p.numeroDocumento)
+                .Where(g => g.Count() > 1)
+                .SelectMany(g => g.Skip(1).Select(x => x.i))
+                .ToList();
+        }
+
         // Une las asignaciones del pasajero con los datos del vuelo (referencia vueloId)
         public void CalcularViajes(IEnumerable<Asignacion> asignaciones, IEnumerable<Vuelo> vuelos)
         {

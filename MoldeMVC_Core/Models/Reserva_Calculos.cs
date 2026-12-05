@@ -137,5 +137,133 @@ namespace MoldeMVC_Core.Models
                 .Select(g => (g.Key, g.Count(), g.Sum(r => r.Asignaciones.Count), g.Sum(r => r.Asignaciones.Sum(a => a.importeTramo))))
                 .ToList();
         }
+        // Totales de «Reservas por estado» (reservas, asientos e importe)
+        public static (int Reservas, int Asientos, decimal Importe) TotalesResumen(List<(string Estado, int Reservas, int Asientos, decimal Importe)> resumen)
+        {
+            return (resumen.Sum(r => r.Reservas), resumen.Sum(r => r.Asientos), resumen.Sum(r => r.Importe));
+        }
+
+        // ---------- Recorrido del cliente (seleccion en curso) ----------
+
+        // Pasos del flujo de compra
+        public static readonly string[] PasosCompra = { "Asientos", "Pasajeros", "Reserva", "Pago" };
+
+        // Datos de los pasajeros de la seleccion en curso (los pone el controlador)
+        [BsonIgnore]
+        public List<Pasajero> Pasajeros { get; set; } = new();
+
+        // Arma la seleccion con los asientos que llegan del formulario: "pasajero|tramo|numeroAsiento"
+        // (se descartan los textos mal formados y los repetidos por pasajero y tramo)
+        public static Reserva DesdeAsientos(List<string>? asientos, List<Vuelo> vuelos, int pasajeros)
+        {
+            var seleccion = new Reserva();
+            foreach (var texto in asientos ?? new List<string>())
+            {
+                var partes = texto.Split('|');
+                if (partes.Length == 3 && int.TryParse(partes[0], out var p) && int.TryParse(partes[1], out var t) && int.TryParse(partes[2], out var n)
+                    && p >= 1 && p <= pasajeros && t >= 1 && t <= vuelos.Count
+                    && !seleccion.Asignaciones.Any(a => a.pasajeroId == p.ToString() && a.vueloId == vuelos[t - 1]._id))
+                {
+                    seleccion.Asignaciones.Add(new Asignacion { pasajeroId = p.ToString(), vueloId = vuelos[t - 1]._id, numeroAsiento = n });
+                }
+            }
+            return seleccion;
+        }
+
+        // Ids de los vuelos de la seleccion, sin repetir
+        [BsonIgnore]
+        public List<string> VuelosIds => Asignaciones.Select(a => a.vueloId).Distinct().ToList();
+
+        // Pone en cada asiento elegido su vuelo y el importe del tramo
+        public void CompletarVuelos(List<Vuelo> vuelos)
+        {
+            foreach (var a in Asignaciones)
+            {
+                a.Vuelo = vuelos.FirstOrDefault(v => v._id == a.vueloId);
+                a.importeTramo = a.Vuelo?.Precio ?? 0;
+            }
+        }
+
+        // Pone a cada asiento su pasajero (el pasajeroId de la seleccion es 1, 2, 3...)
+        public void CompletarPasajeros(List<Pasajero> pasajeros)
+        {
+            Pasajeros = pasajeros;
+            foreach (var a in Asignaciones)
+            {
+                a.Pasajero = int.TryParse(a.pasajeroId, out var n) && n >= 1 && n <= pasajeros.Count ? pasajeros[n - 1] : null;
+            }
+        }
+
+        // Seleccion previa (al volver del paso 2 o si el servidor rechazo un asiento): "pasajero-tramo-asiento,..."
+        // Solo se conservan los asientos que siguen libres
+        public string SeleccionPreviaTexto(List<Vuelo> vuelos)
+        {
+            return string.Join(",", Asignaciones
+                .Select(a => (p: a.pasajeroId, t: vuelos.FindIndex(v => v._id == a.vueloId) + 1, n: a.numeroAsiento))
+                .Where(x => x.t > 0 && vuelos[x.t - 1].Asientos.Any(s => s.Numero == x.n && !s.Ocupado))
+                .Select(x => x.p + "-" + x.t + "-" + x.n));
+        }
+
+        // ---------- Datos que muestran las vistas ----------
+
+        // Asientos vigentes (pendientes o confirmados)
+        [BsonIgnore]
+        public List<Asignacion> AsignacionesVigentes => Asignaciones.Where(a => a.estado == "PENDIENTE" || a.estado == "CONFIRMADA").ToList();
+
+        // Asientos que se muestran en el comprobante (sin los liberados)
+        [BsonIgnore]
+        public List<Asignacion> AsignacionesComprobante => Asignaciones.Where(a => a.estado != "LIBERADA").ToList();
+
+        // Texto del aviso de cancelacion: "el asiento 1D" o "los asientos 1D, 2I"
+        [BsonIgnore]
+        public string AsientosALiberarTexto
+        {
+            get
+            {
+                var codigos = AsignacionesVigentes.Select(a => a.AsientoTexto).Distinct().ToList();
+                return (codigos.Count == 1 ? "el asiento " : "los asientos ") + string.Join(", ", codigos);
+            }
+        }
+
+        // Nombres de los pasajeros, sin repetir
+        [BsonIgnore]
+        public string PasajerosTexto => string.Join(", ", Asignaciones.Select(a => a.PasajeroTexto).Distinct());
+
+        // Salida del primer tramo y llegada del ultimo: "08:00 – 12:30 (2 tramos)"
+        [BsonIgnore]
+        public string HorarioViajeTexto => VuelosReserva.Count == 0 ? ""
+            : Vuelo.Hora(VuelosReserva.First().frecuencia.horaSalida) + " – " + Vuelo.Hora(VuelosReserva.Last().frecuencia.horaLlegada)
+              + " (" + VuelosReserva.Count + (VuelosReserva.Count == 1 ? " tramo)" : " tramos)");
+
+        // Documento del primer pasajero (para abrir el check-in de la reserva)
+        [BsonIgnore]
+        public string? DocumentoCheckIn => Asignaciones.FirstOrDefault()?.Pasajero?.numeroDocumento;
+
+        // Numero de tramo (1, 2...) del vuelo de un asiento
+        public int NumeroTramo(Asignacion asignacion)
+        {
+            return VuelosReserva.FindIndex(v => v._id == asignacion.vueloId) + 1;
+        }
+
+        // Asientos del pasajero n (1, 2, 3...) en la seleccion en curso
+        public List<Asignacion> AsignacionesDePasajero(int n)
+        {
+            return Asignaciones.Where(a => a.pasajeroId == n.ToString()).ToList();
+        }
+
+        public string AsientosDePasajeroTexto(int n)
+        {
+            return string.Join(", ", AsignacionesDePasajero(n).Select(a => a.AsientoTexto));
+        }
+
+        public string AsientoDePasajeroTexto(int n, string vueloId)
+        {
+            return AsignacionesDePasajero(n).FirstOrDefault(a => a.vueloId == vueloId)?.AsientoTexto ?? "—";
+        }
+
+        public decimal ImporteDePasajero(int n)
+        {
+            return AsignacionesDePasajero(n).Sum(a => a.importeTramo);
+        }
     }
 }
